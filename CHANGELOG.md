@@ -4,7 +4,7 @@ All notable changes are listed here. Versions follow [Semantic
 Versioning](https://semver.org/). Before 1.0, minor versions may change the
 protocol or configuration.
 
-## [0.1.0] - 2026-12-09
+## [0.1.0] - 2026-12-11
 
 First public release, an early proof of concept.
 

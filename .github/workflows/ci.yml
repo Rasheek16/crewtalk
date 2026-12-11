@@ -76,7 +76,8 @@ jobs:
         if: runner.os != 'Windows'
         run: |
           python3 -m http.server 8765 --directory dist >/dev/null 2>&1 &
-          sleep 2
+          # Wait for the server: a fixed pause was not always long enough.
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
           export HOME="$RUNNER_TEMP/home" SHELL=/bin/bash CREWTALK_DOWNLOAD_URL=http://127.0.0.1:8765 CREWTALK_NO_SETUP=1
           mkdir -p "$HOME"
           curl -fsSL http://127.0.0.1:8765/install.sh | sh
@@ -90,7 +91,10 @@ jobs:
         shell: powershell
         run: |
           $server = Start-Process python -ArgumentList '-m','http.server','8765','--directory','dist' -PassThru -WindowStyle Hidden
-          Start-Sleep 2
+          # Wait for the server: a fixed pause was not always long enough.
+          for ($i = 0; $i -lt 30; $i++) {
+            try { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8765/ | Out-Null; break } catch { Start-Sleep 1 }
+          }
           $env:CREWTALK_DOWNLOAD_URL = 'http://127.0.0.1:8765'
           $env:CREWTALK_NO_SETUP = '1'
           $env:CREWTALK_INSTALL_DIR = "$env:RUNNER_TEMP\crewtalk-bin"
