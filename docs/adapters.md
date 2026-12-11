@@ -41,6 +41,7 @@ Three optional interfaces add to that:
 | `adapter.Doorbell` | The agent shows the waker's text as the person's own message (Codex). The daemon then wakes the window with a one-line notice, and the message reaches the session through its hooks or its inbox. |
 | `adapter.TurnReporter` | The agent reports how a session's newest turn went (Codex's `thread/turns/list`). After a doorbell, a turn that failed fails the message and tells its sender. |
 | `adapter.Projectless` | The agent's desktop app keeps chats with no project in a folder of its own (Codex's `Documents/Codex`). A new session whose sender has no real folder starts there. |
+| `adapter.AppAdder` | The agent's desktop app leaves some sessions out but can add one by id (the Claude desktop app and `claude -p` sessions). For sessions Crewtalk created, after a turn, until `InApp` confirms it (three tries at most), unless `show_in_app` is off. |
 | `adapter.Opener` | Says how a person opens a session in the agent's terminal and app, for `get_session`'s `open` field. |
 | `adapter.PartialWaker` | The waker reaches only some sessions (the Antigravity app's conversations, not the CLI's). The daemon does not try the others. |
 | `adapter.Availability` | Some of the agent's sessions take messages only while an app runs, as the Antigravity app's conversations do. While `Available(ctx, nativeID)` reports false for a destination (an empty id means a new session), the daemon keeps the message waiting, without using up attempts, and says what it waits for. |

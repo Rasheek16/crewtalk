@@ -133,8 +133,11 @@ person has to start a new conversation.
   `0600`.
 - Message bodies are not logged unless you set `log_content`. Strings that
   look like tokens or keys are redacted from the log either way.
-- The daemon removes agent identity variables from its own environment, so
-  agents it starts never inherit the identity of the terminal that started it.
+- The daemon removes the variables agents set for their own sessions from
+  its environment (identity, entrypoint, messaging sockets and tokens,
+  sandbox flags, the Antigravity language server's address and token), so
+  agents it starts never inherit the session that started it. The person's
+  own setup, such as `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and API keys, stays.
 
 ## Installer
 

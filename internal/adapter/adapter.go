@@ -204,6 +204,19 @@ type Projectless interface {
 	ProjectlessFolder(title string) (string, error)
 }
 
+// AppAdder is implemented by an agent whose desktop app leaves out some
+// sessions but can add one by id: the Claude desktop app does not list
+// sessions started with claude -p, as Crewtalk starts new ones, and its
+// claude://resume link imports one (bringing its window to the front). The
+// daemon adds a session it created, after a turn it ran there ends, until
+// InApp confirms it, unless the agent's show_in_app setting is off.
+type AppAdder interface {
+	MissingFromApp(nativeID string) bool
+	AddToApp(nativeID string) error
+	// InApp reports whether the app lists the session now.
+	InApp(nativeID string) bool
+}
+
 // Opener says how a person opens a session in the agent's own terminal
 // and desktop app, for get_session.
 type Opener interface {

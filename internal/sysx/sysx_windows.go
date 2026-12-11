@@ -9,6 +9,7 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 )
 
 // Alive reports whether a process with this pid is running.
@@ -109,4 +110,16 @@ func Documents() string {
 func OpenLink(link string) error {
 	cmd := exec.Command("rundll32", "url.dll,FileProtocolHandler", link)
 	return cmd.Start()
+}
+
+// LinkHandler reports whether an app registered itself for scheme:// links.
+// macApps names the app bundles to look for on macOS; Windows needs none.
+func LinkHandler(scheme string, macApps ...string) bool {
+	k, err := registry.OpenKey(registry.CLASSES_ROOT, scheme, registry.QUERY_VALUE)
+	if err != nil {
+		return false
+	}
+	defer k.Close()
+	_, _, err = k.GetStringValue("URL Protocol")
+	return err == nil
 }

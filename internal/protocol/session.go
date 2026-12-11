@@ -74,7 +74,3 @@ type Caller struct {
 	Cwd              string `json:"cwd,omitempty"`
 	Source           string `json:"source,omitempty"`
 }
-
-// IdentityEnv lists variables that carry an agent session's identity.
-// Processes Crewtalk starts must not inherit them from whoever started Crewtalk.
-var IdentityEnv = []string{"CLAUDE_CODE_SESSION_ID", "CLAUDE_PID", "CLAUDECODE", "CODEX_THREAD_ID", "HERMES_SESSION_ID", "CREWTALK_LAUNCH_TOKEN", "CREWTALK_HERMES_SESSION"}

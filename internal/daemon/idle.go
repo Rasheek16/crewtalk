@@ -344,3 +344,82 @@ func doorbellText(m protocol.Message, titles map[string]string) string {
 	}
 	return fmt.Sprintf("[Crewtalk] New %s from %s. If you cannot see it, read it with Crewtalk's get_inbox tool.", what, who)
 }
+
+// Session metadata keys: when Crewtalk added a session to its agent's
+// desktop app, and how many times it opened the app's link to do so.
+const (
+	addedToApp = "added_to_app"
+	appTries   = "app_add_tries"
+)
+
+// maxAppTries bounds how often Crewtalk brings an app's window up for one
+// session whose import does not land (the app may be signed out, or refuse
+// a session that is open in a terminal).
+const maxAppTries = 3
+
+// appWait is how long Crewtalk looks for the app's record after opening
+// its link, and appPoll how often.
+var appWait, appPoll = 30 * time.Second, time.Second
+
+// showInApp adds a session Crewtalk created to its agent's desktop app
+// when that app leaves it out (see adapter.AppAdder). It runs after a turn
+// Crewtalk ran there, when no other message waits for the session, since
+// the app will not take one that is busy. It is done once the app has a
+// record of the session; a session the person then removes stays removed.
+func (d *Daemon) showInApp(ad adapter.Adapter, provider, uid string) {
+	aa, ok := ad.(adapter.AppAdder)
+	if !ok {
+		return
+	}
+	if pol, _ := d.config().ProviderPolicy(provider); !pol.ShowsInApp() {
+		return
+	}
+	if si, _, ok, _ := d.store.GetSession(uid); !ok || !si.Managed {
+		return // the person's own sessions are where they put them
+	}
+	if _, done := d.store.SessionMeta(uid, addedToApp); done {
+		return
+	}
+	tries := 0
+	if v, ok := d.store.SessionMeta(uid, appTries); ok {
+		if f, ok := v.(float64); ok {
+			tries = int(f)
+		}
+	}
+	if tries >= maxAppTries || d.store.CountQueued(uid) > 0 {
+		return
+	}
+	native := strings.TrimPrefix(uid, provider+":")
+	if !aa.MissingFromApp(native) {
+		return
+	}
+	if !d.setBusy("app:"+uid, d.instance) {
+		return
+	}
+	d.wg.Add(1)
+	go func() {
+		defer d.wg.Done()
+		defer d.clearBusy("app:" + uid)
+		_ = d.store.SetSessionMeta(uid, provider, native, appTries, tries+1)
+		if err := aa.AddToApp(native); err != nil {
+			d.log.Printf("could not add %s to its desktop app: %v", uid, err)
+			return
+		}
+		for end := time.Now().Add(appWait); ; {
+			if aa.InApp(native) {
+				_ = d.store.SetSessionMeta(uid, provider, native, addedToApp, time.Now().UTC().Format(time.RFC3339))
+				d.log.Printf("added %s to its desktop app", uid)
+				return
+			}
+			if time.Now().After(end) {
+				d.log.Printf("opened the desktop app's link for %s, but the app has not listed it; trying again after its next turn", uid)
+				return
+			}
+			select {
+			case <-d.ctx.Done():
+				return
+			case <-time.After(appPoll):
+			}
+		}
+	}()
+}

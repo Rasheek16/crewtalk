@@ -1101,3 +1101,108 @@ func (a *Adapter) OpenHints(si protocol.SessionInfo) []protocol.OpenHint {
 		{Where: "Claude desktop app", How: "open the link: it adds the session to the Code tab", Link: "claude://resume?session=" + si.NativeID},
 	}
 }
+
+// desktopApp reports whether the Claude desktop app is installed (it
+// handles claude:// links); openLink opens one; appRecordDirs lists the
+// folders where the app keeps a record of each Code session it lists.
+// Tests replace them.
+var (
+	desktopApp    = func() bool { return sysx.LinkHandler("claude", "Claude.app") }
+	openLink      = sysx.OpenLink
+	appRecordDirs = defaultAppRecordDirs
+)
+
+// MissingFromApp implements adapter.AppAdder. The Claude desktop app lists
+// the sessions it has a record of, and finds sessions run in an interactive
+// terminal; it leaves out the rest, such as those started with claude -p.
+// A session the person removed from the app (it leaves a
+// <id>.desktop-released.json marker by the transcript) is not missing.
+func (a *Adapter) MissingFromApp(nativeID string) bool {
+	if !desktopApp() {
+		return false
+	}
+	p, err := a.transcriptPath(nativeID)
+	if err != nil || headEntrypoint(p) == "cli" {
+		return false
+	}
+	if _, err := os.Stat(filepath.Join(filepath.Dir(p), nativeID+".desktop-released.json")); err == nil {
+		return false
+	}
+	return !a.InApp(nativeID)
+}
+
+// InApp implements adapter.AppAdder: the app has a record of the session.
+func (a *Adapter) InApp(nativeID string) bool {
+	for _, dir := range appRecordDirs() {
+		files, _ := filepath.Glob(filepath.Join(dir, "*", "*", "local_*.json"))
+		for _, f := range files {
+			b, err := os.ReadFile(f)
+			if err != nil || !bytes.Contains(b, []byte(nativeID)) {
+				continue
+			}
+			var rec struct {
+				CliSessionID string `json:"cliSessionId"`
+			}
+			if json.Unmarshal(b, &rec) == nil && strings.EqualFold(rec.CliSessionID, nativeID) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// defaultAppRecordDirs lists where the Claude desktop app keeps its Code
+// session records: its user data folder, which the Windows Store build
+// keeps under %LOCALAPPDATA%\Claude-Data.
+func defaultAppRecordDirs() []string {
+	var dirs []string
+	if d, err := os.UserConfigDir(); err == nil {
+		dirs = append(dirs, filepath.Join(d, "Claude", "claude-code-sessions"))
+	}
+	if la := os.Getenv("LOCALAPPDATA"); la != "" {
+		m, _ := filepath.Glob(filepath.Join(la, "Claude-Data", "*", "claude-code-sessions"))
+		dirs = append(dirs, m...)
+	}
+	return dirs
+}
+
+// AddToApp implements adapter.AppAdder through the desktop app's own
+// claude://resume link, which imports the session into its Code tab (and
+// brings its window to the front).
+func (a *Adapter) AddToApp(nativeID string) error {
+	if _, err := uuid(nativeID); err != nil {
+		return err
+	}
+	return openLink("claude://resume?session=" + nativeID)
+}
+
+// headEntrypoint returns how a transcript's session was started, from the
+// first record that says (cli, sdk-cli for claude -p, claude-desktop, ...).
+func headEntrypoint(path string) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(io.LimitReader(f, 4<<20))
+	sc.Buffer(make([]byte, 0, 64*1024), 4<<20)
+	for n := 0; sc.Scan() && n < 200; n++ {
+		var rec struct {
+			Entrypoint string `json:"entrypoint"`
+		}
+		if json.Unmarshal(sc.Bytes(), &rec) == nil && rec.Entrypoint != "" {
+			return rec.Entrypoint
+		}
+	}
+	return ""
+}
+
+// uuid checks that a session id is the UUID the desktop app's link takes.
+func uuid(id string) (string, error) {
+	if !uuidRe.MatchString(id) {
+		return "", fmt.Errorf("%q is not a Claude Code session id", id)
+	}
+	return id, nil
+}
+
+var uuidRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)

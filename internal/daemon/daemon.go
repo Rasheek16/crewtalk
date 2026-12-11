@@ -89,11 +89,9 @@ var SetupEvery = 3 * time.Minute
 
 // Run starts the daemon in the foreground and blocks until it stops.
 func Run(opts Options) error {
-	// The daemon may have been started from inside an agent's terminal; the
-	// agents it launches must never inherit that agent's identity.
-	for _, k := range protocol.IdentityEnv {
-		_ = os.Unsetenv(k)
-	}
+	// The daemon may have been started from inside an agent's session; the
+	// agents it launches must never inherit that session.
+	adapter.ForgetLauncher()
 	home := config.Home()
 	if abs, err := filepath.Abs(home); err == nil && abs != home {
 		// A relative CREWTALK_HOME would point elsewhere after the change of

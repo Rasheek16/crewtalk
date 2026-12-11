@@ -20,6 +20,15 @@ protocol or configuration.
   such as the Claude desktop app's scratch folder, and the Codex app listed
   it nowhere. It now starts in `Documents/Codex/<date>/<name>`, where the
   Codex app keeps its own chats with no project, and appears under Chats.
+- The agents Crewtalk runs no longer inherit the agent session that started
+  Crewtalk's daemon. The daemon starts from whichever agent needs it first,
+  and it passed that session's variables on: a Claude Code session started
+  for Codex from a Claude desktop chat claimed to be that desktop chat (its
+  entrypoint, messaging socket and token), so the app hid it, and a Codex
+  turn could run under another thread's sandbox flags. The daemon now drops
+  the variables Claude Code, the Claude desktop app, Codex, Hermes and
+  Antigravity set for their own sessions, and keeps the person's own setup
+  (such as `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and API keys).
 
 ### Added
 
@@ -27,12 +36,19 @@ protocol or configuration.
   desktop app (`open`): `codex resume <id>` and where the Codex app lists
   it, `claude --resume <id>`, `hermes --resume <id>`, and
   `agy --conversation <id>` or the Antigravity app's conversation list.
+- Claude Code sessions Crewtalk starts now show up in the Claude desktop
+  app. That app does not list sessions started with `claude -p`, as
+  Crewtalk starts new ones, so after a turn in such a session ends (and no
+  other message waits for it) Crewtalk adds it to the Code tab through the
+  app's `claude://resume?session=<id>` link, which brings the Claude window
+  to the front. It does so once the app lists the session. If the app does
+  not take it, for instance because the session is open in a terminal,
+  Crewtalk tries again after a later turn, three times at most. Sessions
+  you started yourself are left alone, and one you remove from the app
+  stays removed. `providers.claude.show_in_app: false` turns it off.
 - `crewtalk open <session id>` opens a session in its desktop app through
-  the app's own link: `codex://threads/<id>` for Codex, and for Claude Code
-  `claude://resume?session=<id>`, which adds the session to the Claude
-  desktop app's Code tab. That app does not list sessions started with
-  `claude -p`, as Crewtalk starts new ones. Crewtalk does not open the link
-  by itself, because the app switches to the session it brings in.
+  the app's own link: `codex://threads/<id>` for Codex,
+  `claude://resume?session=<id>` for Claude Code.
 
 ## [0.1.3] - 2026-12-11
 

@@ -284,7 +284,7 @@ Read from the app (19.9903.1) on 2026-12-11, not yet a live run.
 | Test | Result | Evidence |
 |---|---|---|
 | Sessions started with `claude -p` | not listed | The app lists Claude Code sessions started in it or in an interactive terminal. It leaves out those whose transcript says they were started by a script (`sdk-cli`, as `claude -p` records), which is how Crewtalk starts new Claude sessions. |
-| Opening one by id | not yet tested | The app's `claude://resume?session=<id>` link imports a terminal session by its id and switches the app to it; `crewtalk open` uses it. |
+| Opening one by id | not yet tested | The app's `claude://resume?session=<id>` link imports a terminal session by its id, brings the window to the front and switches to it. Crewtalk opens it after a turn in a `claude -p` session, once per session, and `crewtalk open` uses it. |
 
 ### Codex desktop app
 

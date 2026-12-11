@@ -112,3 +112,21 @@ func OpenLink(link string) error {
 	}
 	return exec.Command(opener, link).Start()
 }
+
+// LinkHandler reports whether an app registered itself for scheme:// links:
+// on macOS, whether one of macApps is installed; elsewhere, whether
+// xdg-mime names a handler.
+func LinkHandler(scheme string, macApps ...string) bool {
+	if runtime.GOOS == "darwin" {
+		for _, a := range macApps {
+			for _, dir := range []string{"/Applications", HomeFile("Applications")} {
+				if st, err := os.Stat(filepath.Join(dir, a)); err == nil && st.IsDir() {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	out, err := exec.Command("xdg-mime", "query", "default", "x-scheme-handler/"+scheme).Output()
+	return err == nil && strings.TrimSpace(string(out)) != ""
+}

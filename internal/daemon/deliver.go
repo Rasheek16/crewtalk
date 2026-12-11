@@ -547,6 +547,9 @@ func (d *Daemon) runTurn(ad adapter.Adapter, m protocol.Message, si *protocol.Se
 	if target != "" && !openElsewhere {
 		_ = d.store.SetSessionState(target, protocol.SessionDormant, "Crewtalk-driven turn ended", 0)
 		d.completeHookDelivered(target, "the Crewtalk-driven turn ended", time.Time{})
+		if res.Delivered {
+			d.showInApp(ad, m.To.Provider, target)
+		}
 	}
 	d.kick()
 }

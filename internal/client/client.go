@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Rasheek16/crewtalk/internal/adapter"
 	"github.com/Rasheek16/crewtalk/internal/config"
 	"github.com/Rasheek16/crewtalk/internal/daemon"
 	"github.com/Rasheek16/crewtalk/internal/protocol"
@@ -77,7 +78,7 @@ func StartDetached() error {
 		return err
 	}
 	cmd := exec.Command(exe, "daemon")
-	cmd.Env = os.Environ()
+	cmd.Env = adapter.CleanEnv(os.Environ())
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, nil
 	sysx.Detach(cmd)
 	if err := cmd.Start(); err != nil {

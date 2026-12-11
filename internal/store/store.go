@@ -220,6 +220,33 @@ func (s *Store) UpsertSession(si protocol.SessionInfo) error {
 	return err
 }
 
+// SetSessionMeta records one metadata key for a session, adding the session
+// if Crewtalk has not recorded it yet.
+func (s *Store) SetSessionMeta(uid, provider, nativeID, key string, value any) error {
+	merged := map[string]any{}
+	var existing string
+	if err := s.db.QueryRow(`SELECT meta FROM sessions WHERE uid=?`, uid).Scan(&existing); err == nil && existing != "" {
+		_ = json.Unmarshal([]byte(existing), &merged)
+	}
+	merged[key] = value
+	meta, _ := json.Marshal(merged)
+	_, err := s.db.Exec(`INSERT INTO sessions(uid, provider, native_id, meta, updated_at) VALUES(?,?,?,?,?)
+		ON CONFLICT(uid) DO UPDATE SET meta=excluded.meta`, uid, provider, nativeID, string(meta), now())
+	return err
+}
+
+// SessionMeta returns one metadata key Crewtalk recorded for a session.
+func (s *Store) SessionMeta(uid, key string) (any, bool) {
+	var existing string
+	if err := s.db.QueryRow(`SELECT meta FROM sessions WHERE uid=?`, uid).Scan(&existing); err != nil {
+		return nil, false
+	}
+	m := map[string]any{}
+	_ = json.Unmarshal([]byte(existing), &m)
+	v, ok := m[key]
+	return v, ok
+}
+
 // SetSessionState records an observed session state (from hooks or adapters).
 func (s *Store) SetSessionState(uid string, st protocol.SessionState, source string, pid int) error {
 	_, err := s.db.Exec(`UPDATE sessions SET state=?, state_source=?, state_at=?, pid=CASE WHEN ?>0 THEN ? ELSE pid END, last_activity=?, updated_at=? WHERE uid=?`,

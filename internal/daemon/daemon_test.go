@@ -1432,3 +1432,144 @@ func TestGetSessionSaysHowToOpenIt(t *testing.T) {
 		t.Fatalf("open %+v", si.Open)
 	}
 }
+
+// appFake's desktop app leaves out the sessions in missing; it takes one
+// in when its link is opened, unless refuses says no.
+type appFake struct {
+	*fakeAdapter
+	missing  map[string]bool
+	refuses  bool
+	added    *[]string
+	imported map[string]bool
+}
+
+func (f appFake) MissingFromApp(id string) bool { return f.missing[id] && !f.imported[id] }
+func (f appFake) InApp(id string) bool          { return f.imported[id] }
+func (f appFake) AddToApp(id string) error {
+	*f.added = append(*f.added, id)
+	if !f.refuses {
+		f.imported[id] = true
+	}
+	return nil
+}
+
+func newAppFake(fa *fakeAdapter, added *[]string, missing ...string) appFake {
+	f := appFake{fakeAdapter: fa, missing: map[string]bool{}, added: added, imported: map[string]bool{}}
+	for _, id := range missing {
+		f.missing[id] = true
+	}
+	return f
+}
+
+// created records sessions as ones Crewtalk created.
+func created(t *testing.T, d *Daemon, ids ...string) {
+	t.Helper()
+	for _, id := range ids {
+		if err := d.store.UpsertSession(protocol.SessionInfo{UID: "fake:" + id, Provider: "fake", NativeID: id, Managed: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func shortAppWait(t *testing.T) {
+	old, oldPoll := appWait, appPoll
+	appWait, appPoll = 50*time.Millisecond, 5*time.Millisecond
+	t.Cleanup(func() { appWait, appPoll = old, oldPoll })
+}
+
+// A session Crewtalk created and ran a turn in is added to its agent's
+// desktop app once the turn ends, and only once; the person's own sessions
+// and those the app lists are left alone.
+func TestASessionMissingFromItsAppIsAddedOnce(t *testing.T) {
+	shortAppWait(t)
+	d, fa, _ := testDaemon(t, nil)
+	var added []string
+	d.reg = adapter.NewRegistry(newAppFake(fa, &added, "b", "own"))
+	created(t, d, "b", "c")
+	for _, id := range []string{"b", "c", "own"} {
+		fa.states[id] = protocol.SessionDormant
+	}
+	for i := 0; i < 2; i++ {
+		send(t, d, "a", SendParams{To: "fake:b", Message: "hello"})
+		settle(d)
+		settle(d)
+	}
+	for _, to := range []string{"fake:c", "fake:own"} {
+		send(t, d, "a", SendParams{To: to, Message: "hello"})
+		settle(d)
+		settle(d)
+	}
+	if len(added) != 1 || added[0] != "b" {
+		t.Fatalf("added %q", added)
+	}
+	if _, ok := d.store.SessionMeta("fake:b", addedToApp); !ok {
+		t.Fatal("not recorded as added")
+	}
+}
+
+// An import the app does not take is tried again after later turns, up to
+// maxAppTries times.
+func TestARefusedAppImportIsRetriedAFewTimes(t *testing.T) {
+	shortAppWait(t)
+	d, fa, _ := testDaemon(t, nil)
+	var added []string
+	f := newAppFake(fa, &added, "b")
+	f.refuses = true
+	d.reg = adapter.NewRegistry(f)
+	created(t, d, "b")
+	fa.states["b"] = protocol.SessionDormant
+	for i := 0; i < maxAppTries+2; i++ {
+		send(t, d, "a", SendParams{To: "fake:b", Message: "hello"})
+		settle(d)
+		settle(d)
+	}
+	if len(added) != maxAppTries {
+		t.Fatalf("opened the link %d times", len(added))
+	}
+	if _, ok := d.store.SessionMeta("fake:b", addedToApp); ok {
+		t.Fatal("recorded as added though the app never took it")
+	}
+}
+
+func TestShowInAppOff(t *testing.T) {
+	off := false
+	d, fa, _ := testDaemon(t, func(c *config.Config) {
+		p := c.Providers["fake"]
+		p.ShowInApp = &off
+		c.Providers["fake"] = p
+	})
+	var added []string
+	d.reg = adapter.NewRegistry(newAppFake(fa, &added, "b"))
+	created(t, d, "b")
+	fa.states["b"] = protocol.SessionDormant
+	send(t, d, "a", SendParams{To: "fake:b", Message: "hello"})
+	settle(d)
+	settle(d)
+	if len(added) != 0 {
+		t.Fatalf("added %q with show_in_app off", added)
+	}
+}
+
+// While another message waits for the session, its next turn would make the
+// app refuse the import: it waits until the last of them.
+func TestAnAppImportWaitsForTheLastQueuedMessage(t *testing.T) {
+	shortAppWait(t)
+	d, fa, _ := testDaemon(t, nil)
+	var added []string
+	d.reg = adapter.NewRegistry(newAppFake(fa, &added, "b"))
+	created(t, d, "b")
+	fa.states["b"] = protocol.SessionDormant
+	r1, _ := send(t, d, "a", SendParams{To: "fake:b", Message: "one"})
+	send(t, d, "a", SendParams{To: "fake:b", Message: "two"})
+	d.deliver(msg(t, d, r1.MessageID))
+	d.wg.Wait()
+	if len(added) != 0 {
+		t.Fatalf("added while a message waits: %q", added)
+	}
+	for i := 0; i < 3; i++ {
+		settle(d)
+	}
+	if len(added) != 1 {
+		t.Fatalf("added %q after the last message", added)
+	}
+}

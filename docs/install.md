@@ -236,14 +236,14 @@ where the Codex app keeps its own chats with no project, and it lists them
 under Chats. To choose the folder, give `new_session.workspace` (or
 `--workspace`).
 
-Each agent lists the sessions Crewtalk starts like any other, except the
-Claude desktop app (below). `get_session` says how to open one (its `open`
-field), so you can ask the agent that started it, and `crewtalk open
-<session id>` opens one in its desktop app.
+Each agent lists the sessions Crewtalk starts like any other; for the
+Claude desktop app, Crewtalk adds them (below). `get_session` says how to
+open one (its `open` field), so you can ask the agent that started it, and
+`crewtalk open <session id>` opens one in its desktop app.
 
 | Agent | Terminal | Desktop app |
 |---|---|---|
-| Claude Code | `claude --resume <id>`, run in the session's folder | The app lists only the sessions it started or that ran in an interactive terminal. Crewtalk starts new ones with `claude -p`, which the app leaves out, so bring one in with `crewtalk open claude:<id>` (the app's `claude://resume?session=<id>` link). The Code tab keeps it from then on. Crewtalk does not do this by itself: the app switches to the session it brings in. |
+| Claude Code | `claude --resume <id>`, run in the session's folder | The app lists only the sessions it started or that ran in an interactive terminal, and leaves out those started with `claude -p`, as Crewtalk starts new ones. So when a turn Crewtalk runs in a session it created ends, and no other message waits for it, Crewtalk adds it to the Code tab through the app's `claude://resume?session=<id>` link, which brings the Claude window to the front. Once the app lists it, Crewtalk stops; if the app does not take it (for instance, the session is open in a terminal), Crewtalk tries again after a later turn, three times at most. A session you remove from the app stays removed. Set `providers.claude.show_in_app` to `false` to stop it, and add one yourself with `crewtalk open claude:<id>`. |
 | Codex | `codex resume <id>`. `codex resume` alone lists the current folder's sessions; add `--all` for every folder | Under the project for the session's folder, if that folder is one of your projects, or under Chats for one in `Documents/Codex`. `crewtalk open codex:<id>` (the app's `codex://threads/<id>` link) opens any of them. |
 | Hermes Agent | `hermes --resume <id>`; `hermes sessions list` lists them | No desktop app support |
 | Antigravity | `agy --conversation <id>` for a conversation started in the CLI; `agy conversations list` lists them | In its conversation list, for one started in the app. The app and the CLI keep separate conversations |
@@ -318,6 +318,7 @@ daemon with the new settings.
 | `providers.<agent>.allowed_models` | any | Restrict the models a sender may request |
 | `providers.<agent>.allow_steer` | `false` | Allow injecting into an active turn, where supported |
 | `providers.<agent>.turn_mode` | | Mode for every turn Crewtalk runs in an existing session, for example `read-only` |
+| `providers.<agent>.show_in_app` | `true` | Add a session Crewtalk created to the agent's desktop app when the app leaves it out. Only the Claude desktop app does; adding a session brings its window to the front |
 | `limits.*` | see below | Loop and resource limits |
 
 Limits (defaults): message size 64 KiB, conversation depth 12, 60 messages

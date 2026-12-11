@@ -69,7 +69,16 @@ type Provider struct {
 	// "read-only" for Codex or "plan" for Claude). Empty keeps the agent's
 	// native configuration.
 	TurnMode string `json:"turn_mode,omitempty"`
+	// ShowInApp adds a session Crewtalk ran a turn in to the agent's desktop
+	// app when that app leaves it out (the Claude desktop app does not list
+	// sessions started with claude -p; adding one brings its window to the
+	// front). Unset means on.
+	ShowInApp *bool `json:"show_in_app,omitempty"`
 }
+
+// ShowsInApp reports whether Crewtalk adds sessions to the agent's desktop
+// app (see ShowInApp).
+func (p Provider) ShowsInApp() bool { return p.ShowInApp == nil || *p.ShowInApp }
 
 // Rule authorizes communication from one session pattern to another. Patterns
 // are "*", "<provider>:*" or an exact universal session id.
