@@ -68,6 +68,19 @@ func useFakeAgy(t *testing.T) {
 	t.Cleanup(func() { cliExe = old })
 }
 
+// writeCLIConversation writes a conversation the way agy keeps one.
+func writeCLIConversation(t *testing.T, home, id string) {
+	t.Helper()
+	writeTranscriptIn(t, home, id, cliStep)
+	db := filepath.Join(home, "conversations", id+".db")
+	if err := os.MkdirAll(filepath.Dir(db), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(db, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func cliHome(t *testing.T) string {
 	t.Helper()
 	h := t.TempDir()
@@ -89,7 +102,7 @@ func TestCLIConversationsStayInTheCLI(t *testing.T) {
 				t.Setenv("CREWTALK_ANTIGRAVITY_HOME", t.TempDir())
 			}
 			home := cliHome(t)
-			writeTranscriptIn(t, home, idC, cliStep)
+			writeCLIConversation(t, home, idC)
 			a := New()
 			if !IsCLI(idC) || IsCLI(idA) {
 				t.Fatal("IsCLI")
@@ -181,7 +194,7 @@ func TestAnOpenAgyWindowKeepsItsConversation(t *testing.T) {
 	ctx := context.Background()
 	t.Setenv("CREWTALK_ANTIGRAVITY_HOME", t.TempDir())
 	home := cliHome(t)
-	writeTranscriptIn(t, home, idC, cliStep)
+	writeCLIConversation(t, home, idC)
 	useFakeAgy(t)
 	lock := filepath.Join(home, "presence", idC+".lock")
 	if err := os.MkdirAll(filepath.Dir(lock), 0o755); err != nil {
@@ -212,5 +225,30 @@ func TestAnOpenAgyWindowKeepsItsConversation(t *testing.T) {
 	}
 	if res := a.RunTurn(ctx, adapter.TurnRequest{NativeID: idC, Prompt: "ping"}, adapter.TurnObserver{}); res.Err != nil || !res.Completed {
 		t.Fatalf("after the window closed: %+v", res)
+	}
+}
+
+// A conversation deleted in agy keeps its brain folder; Crewtalk treats it
+// as gone.
+func TestADeletedAgyConversationIsGone(t *testing.T) {
+	ctx := context.Background()
+	t.Setenv("CREWTALK_ANTIGRAVITY_HOME", t.TempDir())
+	home := cliHome(t)
+	writeCLIConversation(t, home, idC)
+	if err := os.Remove(filepath.Join(home, "conversations", idC+".db")); err != nil {
+		t.Fatal(err)
+	}
+	a := New()
+	if IsCLI(idC) {
+		t.Fatal("still a CLI conversation")
+	}
+	if list, _ := a.ListSessions(ctx, adapter.ListFilter{}); len(list) != 0 {
+		t.Fatalf("listed: %+v", list)
+	}
+	if _, err := a.GetSession(ctx, idC); !errors.Is(err, adapter.ErrNotFound) {
+		t.Fatalf("get: %v", err)
+	}
+	if st, _, _, _ := a.LiveState(ctx, idC); st != protocol.SessionDeleted {
+		t.Fatalf("state %s", st)
 	}
 }

@@ -35,12 +35,14 @@ func CLIHome() string {
 	return filepath.Join(home, ".gemini", "antigravity-cli")
 }
 
-// IsCLI reports whether a conversation belongs to the Antigravity CLI.
+// IsCLI reports whether a conversation belongs to the Antigravity CLI: agy
+// keeps each in conversations/<id>.db, and deleting one there leaves its
+// brain/<id> folder behind.
 func IsCLI(id string) bool {
 	if protocol.ValidateNativeID(id) != nil {
 		return false
 	}
-	_, err := os.Stat(filepath.Join(CLIHome(), "brain", id))
+	_, err := os.Stat(filepath.Join(CLIHome(), "conversations", id+".db"))
 	return err == nil
 }
 
@@ -96,7 +98,17 @@ var cliExe = CLIExecutable
 
 // cliSessions lists the CLI's conversations, most recent first.
 func cliSessions(limit int) []protocol.SessionInfo {
-	return sessionsIn(CLIHome(), limit, cliClosed)
+	all := sessionsIn(CLIHome(), 0, cliClosed)
+	out := all[:0]
+	for _, si := range all {
+		if IsCLI(si.NativeID) {
+			out = append(out, si)
+		}
+	}
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	return out
 }
 
 // sessionsIn lists the conversations kept under home, most recent first.

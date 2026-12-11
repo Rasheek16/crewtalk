@@ -276,7 +276,7 @@ func (a *Adapter) GetSession(ctx context.Context, nativeID string) (protocol.Ses
 		si.PID = s.PID
 		return si, nil
 	}
-	p, err := transcriptPath(nativeID)
+	p, err := transcriptIn(Home(), nativeID)
 	if err != nil {
 		return protocol.SessionInfo{}, adapter.ErrNotFound
 	}
