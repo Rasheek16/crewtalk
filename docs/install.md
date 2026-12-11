@@ -117,7 +117,7 @@ loads plugins from a folder):
 |---|---|---|
 | Claude Code | `claude plugin marketplace add ~/.crewtalk/plugin` and `claude plugin install crewtalk@crewtalk --scope user` | Crewtalk's tools (through the plugin's bundled tool server), the `crewtalk` skill, and hooks |
 | Codex | `codex plugin marketplace add ~/.crewtalk/plugin` and `codex plugin add crewtalk@crewtalk` | Crewtalk's tools (through the plugin's bundled tool server), the `crewtalk` skill, and hooks |
-| Hermes | copies the plugin to `~/.hermes/plugins/crewtalk` and runs `hermes plugins enable crewtalk` | Native Hermes tools named `crewtalk_<tool>`, and in-process hooks |
+| Hermes | copies the plugin to `plugins/crewtalk` in Hermes' home (`~/.hermes`; on Windows, `%LOCALAPPDATA%\hermes` from Hermes 0.19) and runs `hermes plugins enable crewtalk` | Native Hermes tools named `crewtalk_<tool>`, and in-process hooks |
 | Antigravity | copies the plugin to `~/.gemini/config/plugins/crewtalk`; the running app loads it without a restart | Crewtalk's tools (through the plugin's bundled tool server), a rule and the `crewtalk` skill, and hooks |
 
 For Codex it then marks the Crewtalk plugin's own hooks trusted. Codex runs
@@ -198,7 +198,8 @@ codex plugin add crewtalk@crewtalk
 ```
 
 For Hermes, copy `plugins/hermes/crewtalk` from the repository to
-`~/.hermes/plugins/crewtalk` and run `hermes plugins enable crewtalk`.
+`plugins/crewtalk` in Hermes' home (`hermes config path` names the
+folder) and run `hermes plugins enable crewtalk`.
 
 ## Desktop apps and terminals
 

@@ -4,6 +4,19 @@ All notable changes are listed here. Versions follow [Semantic
 Versioning](https://semver.org/). Before 1.0, minor versions may change the
 protocol or configuration.
 
+## [0.1.5] - 2026-12-11
+
+### Fixed
+
+- Crewtalk works with Hermes 0.19 on Windows. That release moved Hermes'
+  home from `~/.hermes` to `%LOCALAPPDATA%\hermes`, where Crewtalk
+  did not look: it saw none of the sessions Hermes 0.19 records and kept
+  its plugin in the old folder. Crewtalk now asks the installed Hermes
+  (`hermes config path`), after `HERMES_HOME`. With Crewtalk set to keep
+  agents set up, as it is by default, it puts its plugin in the new home
+  within a few minutes; otherwise run `crewtalk setup hermes`. Hermes does
+  not move your settings or sessions to the new folder itself.
+
 ## [0.1.4] - 2026-12-11
 
 ### Fixed

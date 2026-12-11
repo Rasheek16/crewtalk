@@ -68,13 +68,106 @@ func New() *Adapter {
 // Name implements adapter.Adapter.
 func (a *Adapter) Name() string { return "hermes" }
 
-// Home is Hermes' state directory.
+// Home is Hermes' state directory: HERMES_HOME when set, otherwise the
+// folder of the configuration file the installed Hermes reports (`hermes
+// config path`). Hermes 0.19 and later keep it in %LOCALAPPDATA%\hermes on
+// Windows, earlier releases in ~/.hermes; with no Hermes to ask, Home
+// follows the same rule from what is on disk.
 func Home() string {
 	if h := os.Getenv("HERMES_HOME"); h != "" {
 		return h
 	}
-	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".hermes")
+	if h := homes.get(); h != "" {
+		return h
+	}
+	return defaultHome()
+}
+
+// defaultHome is Hermes' home when Hermes cannot be asked: on Windows the
+// platform folder Hermes 0.19 and later use, once it holds Hermes' files,
+// and ~/.hermes otherwise.
+func defaultHome() string {
+	if runtime.GOOS == "windows" {
+		if la := os.Getenv("LOCALAPPDATA"); la != "" {
+			native := filepath.Join(la, "hermes")
+			for _, f := range []string{"config.yaml", "state.db"} {
+				if _, err := os.Stat(filepath.Join(native, f)); err == nil {
+					return native
+				}
+			}
+		}
+	}
+	return sysx.HomeFile(".hermes")
+}
+
+// homes keeps the installed Hermes' answer, per program (its path and
+// modification time). It asks again every ten minutes, since an upgrade
+// in place can keep the program file, and retries a failure after a
+// minute.
+var homes = &homeCache{}
+
+type homeCache struct {
+	mu      sync.Mutex
+	exe     string
+	mod     time.Time
+	home    string
+	asked   time.Time
+	checked time.Time
+}
+
+func (c *homeCache) get() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.checked.IsZero() && time.Since(c.checked) < time.Minute {
+		return c.home
+	}
+	c.checked = time.Now()
+	exe, err := New().resolve(nil)
+	if err != nil {
+		c.exe, c.home = "", ""
+		return ""
+	}
+	var mod time.Time
+	if st, err := os.Stat(exe); err == nil {
+		mod = st.ModTime()
+	}
+	if exe == c.exe && mod.Equal(c.mod) && c.home != "" && time.Since(c.asked) < 10*time.Minute {
+		return c.home
+	}
+	c.exe, c.mod, c.asked = exe, mod, time.Now()
+	c.home, _ = askHome(exe)
+	return c.home
+}
+
+// askHome runs `<exe> config path` and returns the configuration file's
+// folder. Tests replace it.
+var askHome = func(exe string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, exe, "config", "path")
+	cmd.Env = append(adapter.CleanEnv(os.Environ()), "PYTHONUTF8=1")
+	sysx.Background(cmd)
+	out, err := cmd.Output()
+	if err != nil {
+		return "", err
+	}
+	if h := homeFromConfigPath(string(out)); h != "" {
+		return h, nil
+	}
+	return "", fmt.Errorf("hermes config path printed no configuration file")
+}
+
+// homeFromConfigPath picks the configuration file's folder from the output
+// of `hermes config path`, ignoring any other line Hermes prints.
+func homeFromConfigPath(out string) string {
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		l := strings.TrimSpace(lines[i])
+		if strings.EqualFold(filepath.Base(l), "config.yaml") && filepath.IsAbs(l) {
+			return filepath.Dir(l)
+		}
+	}
+	return ""
 }
 
 func dbPath() string { return filepath.Join(Home(), "state.db") }
