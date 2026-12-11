@@ -260,6 +260,10 @@ func Uninstall(ctx context.Context, agent string) []Step {
 			err = nil
 		}
 		finish(&s[1], out, err)
+		// After Codex's own commands, which rewrite the file.
+		trust := Step{Agent: agent, Action: "remove hook trust", Detail: "Crewtalk's hook entries in " + CodexConfigPath()}
+		finish(&trust, "", removeCodexHookTrust(CodexConfigPath()))
+		s = append(s, trust)
 	case "hermes":
 		s[1].Detail = "hermes plugins disable crewtalk; remove " + hermes.PluginDir()
 		_, _ = run(ctx, "hermes", "plugins", "disable", plugin.Name)

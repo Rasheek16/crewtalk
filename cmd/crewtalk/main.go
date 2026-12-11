@@ -227,10 +227,11 @@ func cmdInstall(args []string, uninstall bool) error {
 	agents := parseInterspersed(fs, args)
 	everything := len(agents) == 0 || (len(agents) == 1 && agents[0] == "all")
 	if everything {
-		agents = foundAgents()
 		if uninstall {
-			agents = slices.DeleteFunc(agents, func(a string) bool { return !install.Installed(a) && !install.LegacyInstalled(a) })
-		} else if len(agents) == 0 {
+			// Every agent holding the plugin, also one whose program is not
+			// found any more.
+			agents = install.UninstallTargets()
+		} else if agents = foundAgents(); len(agents) == 0 {
 			return fmt.Errorf("no supported agent was found on this computer")
 		}
 	}

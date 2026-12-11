@@ -85,7 +85,7 @@ func (s *server) handle(id json.RawMessage, method string, params json.RawMessag
 		s.result(id, map[string]any{
 			"protocolVersion": version,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
-			"serverInfo":      map[string]any{"name": "crewtalk", "version": "0.1.0"},
+			"serverInfo":      map[string]any{"name": "crewtalk", "version": "0.1.1"},
 			"instructions":    Instructions,
 		})
 	case "ping":

@@ -127,7 +127,8 @@ settings interface (`hooks/list`, then `config/batchWrite`), which records it
 in `~/.codex/config.toml` under `[hooks.state."crewtalk@crewtalk:..."]`
 exactly as the review screen does. It trusts only hooks of the
 `crewtalk@crewtalk` plugin whose command runs this `crewtalk` binary, and
-leaves a hook you turned off turned off. See [security.md](security.md).
+leaves a hook you turned off turned off. `crewtalk uninstall` removes these
+entries again. See [security.md](security.md).
 
 Two agents ask a person before a session may answer a message, so setup
 allows Crewtalk's answering tool there, and nothing else:
@@ -279,8 +280,10 @@ minute, the same message at most 3 times per conversation, 3 concurrent turns,
 crewtalk uninstall
 ```
 
-removes the plugin from every agent, removes the sign-in entry, and stops
-Crewtalk. `crewtalk uninstall <agent>` removes it from one agent, and Crewtalk
+removes the plugin from every agent that has it, also one whose program is
+no longer found, and what setup added to the agents' settings (the Claude
+reply rule, the Antigravity tool permissions and the Codex hook trust). It
+also removes the sign-in entry and stops Crewtalk. `crewtalk uninstall <agent>` removes it from one agent, and Crewtalk
 then leaves that agent alone until you run `crewtalk setup`. Then delete the
 binary (`~/.local/bin/crewtalk`, or `%LOCALAPPDATA%\Programs\Crewtalk` on
 Windows, which also holds `crewtalkw.exe`) and,

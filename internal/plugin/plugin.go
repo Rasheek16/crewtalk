@@ -30,7 +30,7 @@ const Name = "crewtalk"
 const ID = Name + "@" + Name
 
 // Version is the plugin version; it follows Crewtalk's.
-const Version = "0.1.0"
+const Version = "0.1.1"
 
 const (
 	description = "Talk to other AI agent sessions on this computer: ask Claude Code, Codex, Hermes or Antigravity, hand work off, and get replies back in this session."

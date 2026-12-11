@@ -4,6 +4,17 @@ All notable changes are listed here. Versions follow [Semantic
 Versioning](https://semver.org/). Before 1.0, minor versions may change the
 protocol or configuration.
 
+## [0.1.1] - 2026-12-11
+
+### Fixed
+
+- `crewtalk uninstall` removes the plugin from every agent that has it. It
+  skipped an agent whose program it could not find, such as Hermes installed
+  outside PATH, and left that agent's plugin in place.
+- `crewtalk uninstall` removes the hook trust entries setup wrote to Codex's
+  `config.toml`. Codex keeps them when a plugin is removed. A backup of the
+  file is kept in `~/.crewtalk/backups`.
+
 ## [0.1.0] - 2026-12-11
 
 First public release, an early proof of concept.
