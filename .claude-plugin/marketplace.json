@@ -21,7 +21,7 @@
       "license": "Apache-2.0",
       "name": "crewtalk",
       "source": "./plugins/claude",
-      "version": "0.1.3"
+      "version": "0.1.4"
     }
   ]
 }

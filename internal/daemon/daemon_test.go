@@ -1283,3 +1283,152 @@ func TestSessionOpenElsewhereGetsTheMessageInThatWindow(t *testing.T) {
 		t.Fatalf("got %s waiting for %q", m.DeliveryState, m.WaitingFor)
 	}
 }
+
+// turnBell is a doorbell window that reports its latest turn.
+type turnBell struct {
+	bellFake
+	mu   sync.Mutex
+	turn adapter.TurnReport
+}
+
+func (b *turnBell) LastTurn(ctx context.Context, id string) (adapter.TurnReport, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.turn.ID == "" {
+		return adapter.TurnReport{}, adapter.ErrNotFound
+	}
+	return b.turn, nil
+}
+
+func (b *turnBell) setTurn(r adapter.TurnReport) {
+	b.mu.Lock()
+	b.turn = r
+	b.mu.Unlock()
+}
+
+// The window cannot run the turn the notice starts (a model the agent no
+// longer offers): the message fails and its sender learns why, instead of
+// waiting until it expires.
+func TestADoorbellTurnThatFailsTellsTheSender(t *testing.T) {
+	d, fa, _ := testDaemon(t, nil)
+	wf := &wakingFake{fakeAdapter: fa}
+	tb := &turnBell{bellFake: bellFake{wf}}
+	d.reg = adapter.NewRegistry(tb)
+	fa.states["b"] = protocol.SessionIdle
+	tb.setTurn(adapter.TurnReport{ID: "old", StartedAt: time.Now().Add(-time.Hour), Status: adapter.TurnCompleted})
+	r, _ := send(t, d, "a", SendParams{To: "fake:b", Message: "the plan is X"})
+	settle(d)
+	if m := msg(t, d, r.MessageID); len(wf.woken) != 1 || m.WaitingFor != doorbellWait {
+		t.Fatalf("no notice: %q, waiting for %q", wf.woken, m.WaitingFor)
+	}
+	// An older turn says nothing about the notice's.
+	d.deliver(msg(t, d, r.MessageID))
+	if m := msg(t, d, r.MessageID); m.DeliveryState != protocol.DeliveryQueued || m.WaitingFor == ignoredWait {
+		t.Fatalf("an old turn changed it: %s, %q", m.DeliveryState, m.WaitingFor)
+	}
+	tb.setTurn(adapter.TurnReport{ID: "t1", StartedAt: time.Now(), Status: adapter.TurnFailed, Error: "The 'gpt-5.5' model is not supported when using Codex with a ChatGPT account."})
+	d.deliver(msg(t, d, r.MessageID))
+	m := msg(t, d, r.MessageID)
+	if m.DeliveryState != protocol.DeliveryFailed || !strings.Contains(m.LastError, "gpt-5.5") {
+		t.Fatalf("got %s: %q", m.DeliveryState, m.LastError)
+	}
+	conv, _ := d.store.Conversation(r.ConversationID)
+	if len(conv) != 2 || !IsNotice(conv[1]) || conv[1].To.UID() != "fake:a" || !strings.Contains(conv[1].Content, "gpt-5.5") {
+		t.Fatalf("the sender was not told: %+v", conv)
+	}
+	if len(wf.woken) != 1 {
+		t.Fatalf("rang again: %q", wf.woken)
+	}
+}
+
+// The window ran the notice's turn without taking the message: it waits for
+// the next turn, and a later message rings a notice of its own.
+func TestADoorbellTurnThatSkipsTheMessageLeavesItForTheNextTurn(t *testing.T) {
+	d, fa, _ := testDaemon(t, nil)
+	wf := &wakingFake{fakeAdapter: fa}
+	tb := &turnBell{bellFake: bellFake{wf}}
+	d.reg = adapter.NewRegistry(tb)
+	fa.states["b"] = protocol.SessionIdle
+	r, _ := send(t, d, "a", SendParams{To: "fake:b", Message: "the plan is X"})
+	settle(d)
+	tb.setTurn(adapter.TurnReport{ID: "t1", StartedAt: time.Now(), Status: adapter.TurnCompleted})
+	d.deliver(msg(t, d, r.MessageID))
+	d.deliver(msg(t, d, r.MessageID))
+	m := msg(t, d, r.MessageID)
+	if m.DeliveryState != protocol.DeliveryQueued || m.WaitingFor != ignoredWait {
+		t.Fatalf("got %s waiting for %q", m.DeliveryState, m.WaitingFor)
+	}
+	if n := d.store.CountEvents(m.ConversationID, "doorbell_ignored"); n != 1 {
+		t.Fatalf("%d doorbell_ignored events", n)
+	}
+	r2, _ := send(t, d, "a", SendParams{To: "fake:b", Message: "and Y"})
+	settle(d)
+	if len(wf.woken) != 2 || msg(t, d, r2.MessageID).WaitingFor != doorbellWait {
+		t.Fatalf("the later message rang no notice: %q", wf.woken)
+	}
+}
+
+// placeFake keeps chats that belong to no project in a folder of its own.
+type placeFake struct {
+	*fakeAdapter
+	root string
+}
+
+func (p placeFake) ProjectlessFolder(title string) (string, error) {
+	return os.MkdirTemp(p.root, "chat-")
+}
+
+// A new session sent from a desktop app's throwaway folder starts in the
+// agent's own place for such chats; one sent from a real folder starts there.
+func TestANewSessionFromAScratchFolderGetsTheAgentsOwnPlace(t *testing.T) {
+	d, fa, ws := testDaemon(t, nil)
+	pf := placeFake{fakeAdapter: fa, root: filepath.Join(ws, "Documents")}
+	os.MkdirAll(pf.root, 0o700)
+	d.reg = adapter.NewRegistry(pf)
+	scratch := filepath.Join(ws, "Claude-Data", "claude_x", "scratch-workspaces", "u1", "u2", "scratch-1")
+	os.MkdirAll(scratch, 0o700)
+	fa.sessions["s"] = protocol.SessionInfo{UID: "fake:s", Provider: "fake", NativeID: "s", Cwd: scratch}
+	fa.states["s"] = protocol.SessionIdle
+
+	r, err := send(t, d, "s", SendParams{To: "fake:new", Message: "hello", New: &protocol.NewSessionSpec{Title: "Hello"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := msg(t, d, r.MessageID).NewSession.Workspace
+	if filepath.Dir(got) != pf.root {
+		t.Fatalf("workspace %q, want a folder in %q", got, pf.root)
+	}
+	r, _ = send(t, d, "a", SendParams{To: "fake:new", Message: "hello"})
+	if got := msg(t, d, r.MessageID).NewSession.Workspace; got != ws {
+		t.Fatalf("a real folder became %q", got)
+	}
+	// A send that fails leaves no folder behind.
+	before, _ := os.ReadDir(pf.root)
+	if _, err := send(t, d, "s", SendParams{To: "fake:new", Message: "hello", New: &protocol.NewSessionSpec{Model: "bad"}}); err == nil {
+		t.Fatal("a bad model was accepted")
+	}
+	if after, _ := os.ReadDir(pf.root); len(after) != len(before) {
+		t.Fatalf("%d folders before the failed send, %d after", len(before), len(after))
+	}
+}
+
+// openFake says how to open its sessions.
+type openFake struct{ *fakeAdapter }
+
+func (openFake) OpenHints(si protocol.SessionInfo) []protocol.OpenHint {
+	return []protocol.OpenHint{{Where: "terminal", How: "fake --resume " + si.NativeID}}
+}
+
+func TestGetSessionSaysHowToOpenIt(t *testing.T) {
+	d, fa, _ := testDaemon(t, nil)
+	d.reg = adapter.NewRegistry(openFake{fa})
+	fa.states["b"] = protocol.SessionIdle
+	out, err := d.getSession(context.Background(), caller("a"), "fake:b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	si := out.(protocol.SessionInfo)
+	if len(si.Open) != 1 || si.Open[0].How != "fake --resume b" {
+		t.Fatalf("open %+v", si.Open)
+	}
+}

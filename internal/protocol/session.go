@@ -19,9 +19,21 @@ type SessionInfo struct {
 	Model        string         `json:"model,omitempty"`
 	Meta         map[string]any `json:"meta,omitempty"`
 	Preview      string         `json:"preview,omitempty"`
-	Reachable    bool           `json:"reachable"`
-	Managed      bool           `json:"managed"`
-	PID          int            `json:"pid,omitempty"`
+	// Open says how a person opens the session in the agent's own terminal
+	// and app; get_session fills it in.
+	Open      []OpenHint `json:"open,omitempty"`
+	Reachable bool       `json:"reachable"`
+	Managed   bool       `json:"managed"`
+	PID       int        `json:"pid,omitempty"`
+}
+
+// OpenHint is one way to open a session: Where names the place (a terminal,
+// an app), How is the command or where to look, and Link, if any, is the
+// app's own link that opens the session (crewtalk open uses it).
+type OpenHint struct {
+	Where string `json:"where"`
+	How   string `json:"how"`
+	Link  string `json:"link,omitempty"`
 }
 
 // HistoryItem is one entry of a session's native conversation history.

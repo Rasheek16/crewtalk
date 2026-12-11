@@ -61,6 +61,7 @@ Examples of requests that mean "use Crewtalk":
 2. send_message with a self-contained message: the other agent cannot see this conversation, so include the question, the relevant context and what you want back.
 3. Keep working. Do not wait for the reply: it reaches this session on its own, as a <crewtalk-message> during your work, at the end of your turn, or by resuming this session later. Fold it in when it arrives. Use wait_for_messages only when the user explicitly asks you to wait.
 4. get_message_status explains a message that has not been answered (queued, delivering, waiting for approval, failed).
+5. get_session's open field says how the user can open a session in its agent's terminal and desktop app, such as one you started for them.
 
 ## Messages you receive
 

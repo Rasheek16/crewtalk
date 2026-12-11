@@ -227,6 +227,27 @@ the terminal. A closed session is resumed without a window.
   closed session is resumed without one. Hermes 1.0 moved sessions into its
   gateway, which its desktop app uses; Crewtalk has not been tested with it.
 
+## Finding a session Crewtalk started
+
+A new session works in its sender's folder. When the sender has no folder,
+or works in one the Claude desktop app made for a chat with no project, a
+new Codex session starts in `Documents/Codex/<date>/<name>` instead. That is
+where the Codex app keeps its own chats with no project, and it lists them
+under Chats. To choose the folder, give `new_session.workspace` (or
+`--workspace`).
+
+Each agent lists the sessions Crewtalk starts like any other, except the
+Claude desktop app (below). `get_session` says how to open one (its `open`
+field), so you can ask the agent that started it, and `crewtalk open
+<session id>` opens one in its desktop app.
+
+| Agent | Terminal | Desktop app |
+|---|---|---|
+| Claude Code | `claude --resume <id>`, run in the session's folder | The app lists only the sessions it started or that ran in an interactive terminal. Crewtalk starts new ones with `claude -p`, which the app leaves out, so bring one in with `crewtalk open claude:<id>` (the app's `claude://resume?session=<id>` link). The Code tab keeps it from then on. Crewtalk does not do this by itself: the app switches to the session it brings in. |
+| Codex | `codex resume <id>`. `codex resume` alone lists the current folder's sessions; add `--all` for every folder | Under the project for the session's folder, if that folder is one of your projects, or under Chats for one in `Documents/Codex`. `crewtalk open codex:<id>` (the app's `codex://threads/<id>` link) opens any of them. |
+| Hermes Agent | `hermes --resume <id>`; `hermes sessions list` lists them | No desktop app support |
+| Antigravity | `agy --conversation <id>` for a conversation started in the CLI; `agy conversations list` lists them | In its conversation list, for one started in the app. The app and the CLI keep separate conversations |
+
 ## The daemon
 
 The daemon listens on `127.0.0.1` only, on a random port, and requires a
@@ -246,10 +267,13 @@ crewtalk send --to claude:<session id> --message "What did you decide about the 
 crewtalk send --to codex --folder ~/code/app --message "Did the tests pass?"
 crewtalk inbox
 crewtalk messages
+crewtalk open claude:<session id>
 ```
 
 Messages you send come from `user:<your username>`. Replies to them go to your
-inbox.
+inbox. `crewtalk open` opens a session in its agent's desktop app, through
+the app's own link: a Claude Code session in the Claude desktop app's Code
+tab, a Codex session in the Codex app.
 
 ## Choosing a model or mode for new sessions
 

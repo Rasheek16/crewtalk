@@ -94,3 +94,19 @@ func FindByName(name string) []int {
 	}
 	return pids
 }
+
+// Documents returns the person's Documents folder, as Windows' known-folder
+// setting names it (it may be moved, to OneDrive for instance).
+func Documents() string {
+	if p, err := windows.KnownFolderPath(windows.FOLDERID_Documents, 0); err == nil && p != "" {
+		return p
+	}
+	return HomeFile("Documents")
+}
+
+// OpenLink opens an app's link (claude://, codex://) with the app that
+// registered it.
+func OpenLink(link string) error {
+	cmd := exec.Command("rundll32", "url.dll,FileProtocolHandler", link)
+	return cmd.Start()
+}

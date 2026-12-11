@@ -277,6 +277,15 @@ tests with a stand-in `agy`; it has not been run end to end yet.
 | Opening a window fires a hook | no | Opening an existing conversation in a window ran no hook, so the window's lock, not its hooks, tells Crewtalk it is open. |
 | A conversation's identity in tool calls | verified | In an `agy` turn, Crewtalk's `whoami` tool named the conversation (`antigravity:<id>`). |
 
+### Claude desktop app
+
+Read from the app (19.9903.1) on 2026-12-11, not yet a live run.
+
+| Test | Result | Evidence |
+|---|---|---|
+| Sessions started with `claude -p` | not listed | The app lists Claude Code sessions started in it or in an interactive terminal. It leaves out those whose transcript says they were started by a script (`sdk-cli`, as `claude -p` records), which is how Crewtalk starts new Claude sessions. |
+| Opening one by id | not yet tested | The app's `claude://resume?session=<id>` link imports a terminal session by its id and switches the app to it; `crewtalk open` uses it. |
+
 ### Codex desktop app
 
 Run on 2026-12-11 on the tester's Windows machine with the Codex desktop app
@@ -285,6 +294,8 @@ Run on 2026-12-11 on the tester's Windows machine with the Codex desktop app
 | Test | Result | Evidence |
 |---|---|---|
 | A message to a chat the app has open | verified, then changed | Codex refused to resume the chat ("already has an active writer"), and Crewtalk 0.1.2 handed the message to `codex queue`. The app ran it in that chat within seconds, but showed the whole Crewtalk message as the person's own. 0.1.3 queues a one-line notice instead; that path has unit tests, not a live run. |
+| A notice to a chat whose model Codex no longer offers | verified in part | The notice started a turn in a chat set to `gpt-5.5`, and Codex failed it at once ("The 'gpt-5.5' model is not supported when using Codex with a ChatGPT account"). The message stayed queued and its sender was not told. 0.1.4 reads the chat's newest turn: against that chat it reported the failed turn and its error. Failing the message and telling the sender have unit tests, not a live run. |
+| Where the app lists a chat Crewtalk started | verified, then changed | A chat started from a Claude desktop chat worked in that chat's scratch folder, and the Codex app listed it nowhere: the app lists a chat under one of your projects, or under Chats when its folder is in `Documents/Codex` (the app's own rule, read from the app). 0.1.4 starts such a chat in `Documents/Codex/<date>/<name>`; that has unit tests, not a live run. |
 | Seeing that the app has a chat open | verified | Every chat the app had loaded had its `thread-writer-locks/<id>.lock` open in one process, the app's own `codex app-server` (a child of `ChatGPT.exe`), and Windows' Restart Manager reported it without touching the lock. |
 
 ## Model behavior worth knowing

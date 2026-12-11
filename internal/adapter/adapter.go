@@ -9,6 +9,8 @@ package adapter
 import (
 	"context"
 	"errors"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/Rasheek16/crewtalk/internal/config"
@@ -168,6 +170,46 @@ type Doorbell interface {
 	RingsDoorbell() bool
 }
 
+// TurnReporter reports how a session's latest turn went. The daemon asks it
+// after a doorbell rang, so that a turn the agent could not run (a model it
+// no longer offers, say) fails the message and tells its sender, rather than
+// leaving it queued until it expires.
+type TurnReporter interface {
+	LastTurn(ctx context.Context, nativeID string) (TurnReport, error)
+}
+
+// TurnReport is a session's latest turn. Status is TurnCompleted,
+// TurnFailed, TurnInterrupted or TurnInProgress.
+type TurnReport struct {
+	ID        string
+	StartedAt time.Time
+	Status    string
+	Error     string
+}
+
+// Turn statuses in a TurnReport.
+const (
+	TurnCompleted   = "completed"
+	TurnFailed      = "failed"
+	TurnInterrupted = "interrupted"
+	TurnInProgress  = "in_progress"
+)
+
+// Projectless is implemented by an agent whose desktop app keeps chats that
+// belong to no project in a folder of its own, and lists them as such (the
+// Codex app's Documents/Codex). The daemon starts a new session there when
+// its sender works in no real folder, so the person finds it in the app.
+// ProjectlessFolder creates the folder and returns it.
+type Projectless interface {
+	ProjectlessFolder(title string) (string, error)
+}
+
+// Opener says how a person opens a session in the agent's own terminal
+// and desktop app, for get_session.
+type Opener interface {
+	OpenHints(si protocol.SessionInfo) []protocol.OpenHint
+}
+
 // PartialWaker is a Waker that can wake only some of its sessions: the
 // Antigravity app's conversations, not the Antigravity CLI's. For the
 // others the daemon does not try, and the message waits for the hooks.
@@ -223,4 +265,27 @@ func (r *Registry) All() []Adapter {
 		out = append(out, r.adapters[n])
 	}
 	return out
+}
+
+// ScratchFolder reports whether dir is a throwaway folder a desktop app made
+// for a chat that belongs to no project: the Claude desktop app keeps one per
+// such chat under scratch-workspaces in its data folder. A new session sent
+// from there gets the agent's own place for such chats (see Projectless)
+// rather than another app's throwaway folder, where nobody would look for it.
+func ScratchFolder(dir string) bool {
+	if dir == "" {
+		return false
+	}
+	parts := strings.FieldsFunc(filepath.ToSlash(dir), func(r rune) bool { return r == '/' || r == '\\' })
+	claude := false
+	for _, p := range parts {
+		lp := strings.ToLower(p)
+		if strings.HasPrefix(lp, "claude") {
+			claude = true
+		}
+		if claude && lp == "scratch-workspaces" {
+			return true
+		}
+	}
+	return false
 }

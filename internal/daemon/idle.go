@@ -174,6 +174,13 @@ func (d *Daemon) wakeOpen(ad adapter.Adapter, m protocol.Message, si protocol.Se
 	if pw, ok := ad.(adapter.PartialWaker); ok && !pw.CanWake(si.NativeID) {
 		return false
 	}
+	db, bell := ad.(adapter.Doorbell)
+	bell = bell && db.RingsDoorbell()
+	if bell {
+		if at, ok := d.bellAt(m.ID); ok {
+			return d.afterBell(ad, m, si, at)
+		}
+	}
 	cfg := d.config()
 	if !cfg.AutoWake || m.Delivery.Mode == "queue" || (m.Delivery.Wake != nil && !*m.Delivery.Wake) {
 		return false
@@ -184,8 +191,8 @@ func (d *Daemon) wakeOpen(ad adapter.Adapter, m protocol.Message, si protocol.Se
 	if d.store.CountEvents(m.ConversationID, "wake") >= cfg.Limits.MaxWakesPerConv {
 		return false
 	}
-	if db, ok := ad.(adapter.Doorbell); ok && db.RingsDoorbell() {
-		return d.ringDoorbell(w, m, si)
+	if bell {
+		return d.ringDoorbell(ad, w, m, si)
 	}
 	if ok, _ := d.store.UpdateMessageChanged(m.ID, store.Update{Delivery: ptr(protocol.DeliveryDelivering), IncAttempts: true, WaitingFor: ptr(""), IfUndelivered: true}); !ok {
 		return true // a hook took it meanwhile
@@ -212,28 +219,38 @@ func (d *Daemon) wakeOpen(ad adapter.Adapter, m protocol.Message, si protocol.Se
 // doorbellWait is what a message waits for after its doorbell rang.
 const doorbellWait = "the window's next turn: Crewtalk queued a one-line notice there, and the session gets the message through its hooks or its Crewtalk inbox"
 
+// ignoredWait is what a message waits for once the window ran the turn its
+// notice started without taking it.
+const ignoredWait = "the window's next turn: it ran the turn Crewtalk's notice started without reading the message, so it gets it through its hooks or its Crewtalk inbox next time"
+
+// bell is the doorbell notice last rung in a window: for which message, when.
+type bell struct {
+	msg string
+	at  time.Time
+}
+
 // ringDoorbell wakes an open, idle window whose agent would show a queued
 // message as the person's own words (see adapter.Doorbell). It queues a
 // one-line notice there and leaves the message waiting: the turn the notice
 // starts takes it through the session's hooks, which add it as context, or
 // from its inbox. A notice rings once per message, and not again while one
 // already waits in that window for an earlier message, which the same turn
-// takes along.
-func (d *Daemon) ringDoorbell(w adapter.Waker, m protocol.Message, si protocol.SessionInfo) bool {
-	if d.rang(m.ID) {
-		return false // wait for the hooks or the inbox
-	}
+// takes along: while that message is still queued and, where the agent
+// reports its turns, no turn has started since that notice.
+func (d *Daemon) ringDoorbell(ad adapter.Adapter, w adapter.Waker, m protocol.Message, si protocol.SessionInfo) bool {
 	d.bellMu.Lock()
 	if d.bells == nil {
-		d.bells = map[string]string{}
+		d.bells = map[string]bell{}
 	}
 	prev := d.bells[si.UID]
 	d.bellMu.Unlock()
-	if prev != "" && prev != m.ID {
-		if pm, ok, _ := d.store.GetMessage(prev); ok && pm.DeliveryState == protocol.DeliveryQueued {
-			d.store.AddEvent(m.ID, "doorbell", "the notice already queued in "+si.UID+" for "+prev+" covers it")
-			d.wait(m, doorbellWait, 30*time.Second)
-			return true
+	if prev.msg != "" && prev.msg != m.ID {
+		if pm, ok, _ := d.store.GetMessage(prev.msg); ok && pm.DeliveryState == protocol.DeliveryQueued {
+			if _, started := d.turnSince(ad, si, prev.at); !started {
+				d.store.AddEvent(m.ID, "doorbell", "the notice already queued in "+si.UID+" for "+prev.msg+" covers it")
+				d.wait(m, doorbellWait, 30*time.Second)
+				return true
+			}
 		}
 	}
 	ctx, cancel := context.WithTimeout(d.ctx, 90*time.Second)
@@ -245,7 +262,7 @@ func (d *Daemon) ringDoorbell(w adapter.Waker, m protocol.Message, si protocol.S
 		return false
 	}
 	d.bellMu.Lock()
-	d.bells[si.UID] = m.ID
+	d.bells[si.UID] = bell{msg: m.ID, at: time.Now()}
 	d.bellMu.Unlock()
 	d.store.AddEvent(m.ID, "wake", "queued a notice in the open, idle session "+si.UID)
 	d.store.AddEvent(m.ID, "doorbell", evidence)
@@ -253,15 +270,62 @@ func (d *Daemon) ringDoorbell(w adapter.Waker, m protocol.Message, si protocol.S
 	return true
 }
 
-// rang reports whether a doorbell notice already went out for a message.
-func (d *Daemon) rang(id string) bool {
+// bellAt reports when a doorbell notice went out for a message, or covered
+// it, if one did.
+func (d *Daemon) bellAt(id string) (time.Time, bool) {
 	evs, _ := d.store.Events(id)
 	for _, e := range evs {
 		if e.Kind == "doorbell" {
-			return true
+			return e.At, true
 		}
 	}
+	return time.Time{}, false
+}
+
+// afterBell follows a message whose doorbell rang. Where the agent reports
+// its turns, a turn that started since the notice and failed fails the
+// message, so its sender learns why (a model the agent no longer offers,
+// say) instead of waiting until it expires; one that ended without taking
+// the message leaves it for the window's next turn. It reports whether it
+// dealt with the message.
+func (d *Daemon) afterBell(ad adapter.Adapter, m protocol.Message, si protocol.SessionInfo, at time.Time) bool {
+	r, started := d.turnSince(ad, si, at)
+	if !started {
+		return false // wait for the turn the notice starts
+	}
+	switch r.Status {
+	case adapter.TurnFailed:
+		why := r.Error
+		if why == "" {
+			why = "no reason given"
+		}
+		d.fail(m, protocol.Errorf(protocol.CodeProviderUnavailable, "%s could not run the turn Crewtalk's notice started in %s, so it never read the message: %s", agentName(m.To.Provider), si.UID, clip(why, 300)))
+		return true
+	case adapter.TurnCompleted, adapter.TurnInterrupted:
+		if m.WaitingFor != ignoredWait {
+			d.store.AddEvent(m.ID, "doorbell_ignored", "turn "+r.ID+" ended ("+r.Status+") without taking the message")
+		}
+		d.wait(m, ignoredWait, 30*time.Second)
+		return true
+	}
 	return false
+}
+
+// turnSince reports the session's latest turn, and whether it started at
+// or after t, where the agent reports its turns (adapter.TurnReporter).
+func (d *Daemon) turnSince(ad adapter.Adapter, si protocol.SessionInfo, t time.Time) (adapter.TurnReport, bool) {
+	tr, ok := ad.(adapter.TurnReporter)
+	if !ok {
+		return adapter.TurnReport{}, false
+	}
+	ctx, cancel := context.WithTimeout(d.ctx, 30*time.Second)
+	defer cancel()
+	r, err := tr.LastTurn(ctx, si.NativeID)
+	if err != nil || r.StartedAt.IsZero() {
+		return r, false
+	}
+	// Turn start times may be whole seconds.
+	return r, !r.StartedAt.Before(t.Truncate(time.Second))
 }
 
 // doorbellText is the notice the person sees in their window: who wrote,

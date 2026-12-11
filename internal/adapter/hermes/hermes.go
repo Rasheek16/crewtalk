@@ -674,3 +674,8 @@ func PluginInstalled() bool {
 	_, err := os.Stat(filepath.Join(PluginDir(), "plugin.yaml"))
 	return err == nil
 }
+
+// OpenHints implements adapter.Opener.
+func (a *Adapter) OpenHints(si protocol.SessionInfo) []protocol.OpenHint {
+	return []protocol.OpenHint{{Where: "terminal", How: "hermes --resume " + si.NativeID}}
+}

@@ -1085,3 +1085,19 @@ func PluginFilesPresent() bool {
 	}
 	return false
 }
+
+// OpenHints implements adapter.Opener. Claude Code finds a session by the
+// folder it ran in. The Claude desktop app lists only the sessions it
+// started or that ran in an interactive terminal, not those started with
+// claude -p, as Crewtalk starts new ones; its claude://resume link imports
+// any of them by id into its Code tab, which keeps it from then on.
+func (a *Adapter) OpenHints(si protocol.SessionInfo) []protocol.OpenHint {
+	where := "terminal"
+	if si.Cwd != "" {
+		where = "terminal, in " + si.Cwd
+	}
+	return []protocol.OpenHint{
+		{Where: where, How: "claude --resume " + si.NativeID},
+		{Where: "Claude desktop app", How: "open the link: it adds the session to the Code tab", Link: "claude://resume?session=" + si.NativeID},
+	}
+}

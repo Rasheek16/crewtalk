@@ -90,10 +90,16 @@ labels here, and they change only when a live test changes them.
      quits. It checks the queue about every ten seconds and runs a queued
      notice when the thread is idle. A thread whose last turn was
      interrupted holds its queue until its next turn ends.
+   - **When the turn fails:** Crewtalk reads the chat's newest turn
+     (`thread/turns/list`). If the turn the notice started failed, as for a
+     chat set to a model Codex no longer offers, the message fails and its
+     sender is told why. If the turn ended without taking the message, the
+     message waits for the chat's next turn.
    - **Verified:** waking a window through `codex queue`, with Codex CLI
      0.153.3, and the lock owner (the desktop app's own `codex app-server`)
-     on the tester's machine. The notice in the desktop app is not yet
-     verified live.
+     on the tester's machine. In the desktop app, a notice started a turn
+     in a chat set to `gpt-5.5`, which Codex refused, and Crewtalk read
+     that failed turn back; the daemon's handling of it has unit tests.
 10. Antigravity runs every conversation inside its desktop app, in one
     language server. While the app runs, Crewtalk lists conversations and
     reads their run state (idle, running) through the app's local

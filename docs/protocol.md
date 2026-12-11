@@ -114,7 +114,7 @@ native tools named `crewtalk_<tool>` (for example `crewtalk_send_message`).
 | `list_agents` | Agents and whether they are installed |
 | `get_agent_capabilities` | One agent's capability labels and the new-session options it accepts |
 | `list_sessions`, `search_sessions` | Recent sessions of one or every agent, newest first |
-| `get_session` | One session's details and observed state |
+| `get_session` | One session's details, observed state, and how to open it in its agent's terminal and app (`open`) |
 | `get_session_history` | A page of a session's native conversation |
 | `send_message` | Send to an existing session (`to: "<agent>:<session id>"`, or `to: "<agent>"` with `folder` for that agent's most recently active session working in a folder) or create a new one (`to: "<agent>:new"`) |
 | `reply` | Answer a received message. The reply goes to the exact sending session. |

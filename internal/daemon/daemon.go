@@ -72,7 +72,7 @@ type Daemon struct {
 	sweepMu  sync.Mutex
 	sweptAt  time.Time // the last check for windows that closed unreported
 	bellMu   sync.Mutex
-	bells    map[string]string // session uid -> the message its last doorbell notice was for
+	bells    map[string]bell // session uid -> the doorbell notice last rung there
 }
 
 // Options configures a daemon.

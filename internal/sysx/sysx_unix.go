@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -98,3 +99,16 @@ func AppPackageDirs(prefix string) []string { return nil }
 
 // OwnConsole reports a double-click start, which only Windows has.
 func OwnConsole() bool { return false }
+
+// Documents returns the person's Documents folder.
+func Documents() string { return HomeFile("Documents") }
+
+// OpenLink opens an app's link (claude://, codex://) with the app that
+// registered it.
+func OpenLink(link string) error {
+	opener := "xdg-open"
+	if runtime.GOOS == "darwin" {
+		opener = "open"
+	}
+	return exec.Command(opener, link).Start()
+}

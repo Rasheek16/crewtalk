@@ -42,6 +42,20 @@ Read `waiting_for` in `crewtalk messages show <id>`.
   queue until its next turn ends. In the desktop app, check that Crewtalk's
   hooks are trusted (Settings > Hooks), and restart the app after `crewtalk
   setup` so open chats load them.
+- **"it ran the turn Crewtalk's notice started without reading the
+  message"**: the Codex chat ran its turn, but Crewtalk's hooks did not run
+  there and Codex did not read its inbox. Restart the Codex desktop app so
+  the chat loads the hooks, or ask Codex in that chat to check its Crewtalk
+  inbox.
+- **"could not run the turn Crewtalk's notice started"**: the message
+  failed because Codex refused to run a turn in that chat, for the reason
+  that follows. "The '<model>' model is not supported" means the chat is
+  set to a model Codex no longer offers: pick another model in that chat,
+  then send the message again.
+- **You cannot find a session Crewtalk started**: see "Finding a session
+  Crewtalk started" in [install.md](install.md). The Codex app shows a
+  session only under one of your projects or under Chats, and `codex
+  resume` lists only the current folder's sessions without `--all`.
 - **An open Antigravity CLI (`agy`) window** takes the message when its next
   turn starts or ends. An idle `agy` window gets it when you next send it
   something; close the window and Crewtalk runs the turn without one.

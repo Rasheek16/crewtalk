@@ -102,7 +102,7 @@
   {
     "name": "crewtalk_get_session",
     "tool": "get_session",
-    "description": "Get metadata and the current state of one session.",
+    "description": "Get metadata and the current state of one session, and how a person opens it in its agent's terminal and desktop app (open).",
     "parameters": {
       "additionalProperties": false,
       "properties": {

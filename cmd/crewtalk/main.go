@@ -57,6 +57,7 @@ Daemon
 Inspect and talk
   agents       List agents and their verified capabilities
   sessions     List agent sessions on this computer
+  open         Open a session in its agent's desktop app: crewtalk open <session id>
   send         Send a message from the terminal (as the local user)
   inbox        Show messages sent to the local user
   messages     List, show, cancel or purge messages
@@ -140,6 +141,8 @@ func main() {
 		err = cmdInbox(args)
 	case "messages":
 		err = cmdMessages(args)
+	case "open":
+		err = cmdOpen(args)
 	case "logs":
 		err = cmdLogs(args)
 	case "version", "--version", "-v":
@@ -642,6 +645,53 @@ func cmdInbox(args []string) error {
 	}
 	printJSON(res)
 	return nil
+}
+
+// cmdOpen opens a session in its agent's desktop app, through the app's own
+// link (for a Claude Code session, the Claude desktop app adds it to its
+// Code tab), or prints how to open it where the agent has no such link.
+func cmdOpen(args []string) error {
+	if len(args) != 1 {
+		return fmt.Errorf("usage: crewtalk open <session id>, such as claude:<id> (crewtalk sessions lists them)")
+	}
+	c, ctx, cancel, err := connect(true)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	var si protocol.SessionInfo
+	if err := c.Call(ctx, "get_session", map[string]any{"session_id": args[0]}, cli, &si); err != nil {
+		return err
+	}
+	for _, h := range si.Open {
+		if h.Link == "" || !appLink(h.Link) {
+			continue
+		}
+		if err := sysx.OpenLink(h.Link); err != nil {
+			return fmt.Errorf("could not open %s: %w", h.Link, err)
+		}
+		fmt.Printf("Opened %s in the %s.\n", si.UID, h.Where)
+		return nil
+	}
+	if len(si.Open) == 0 {
+		return fmt.Errorf("Crewtalk does not know how to open %s", si.UID)
+	}
+	fmt.Printf("%s has no app link. Open it:\n", si.UID)
+	for _, h := range si.Open {
+		fmt.Printf("  %s: %s\n", h.Where, h.How)
+	}
+	return nil
+}
+
+// appLink reports whether a link is one of the agent apps' own links, the
+// only kind crewtalk open hands to the system.
+func appLink(link string) bool {
+	for _, p := range []string{"claude://resume?session=", "codex://threads/"} {
+		if strings.HasPrefix(link, p) {
+			return true
+		}
+	}
+	return false
 }
 
 func cmdMessages(args []string) error {

@@ -370,6 +370,9 @@ func (d *Daemon) getSession(ctx context.Context, c protocol.Caller, uid string) 
 			}
 		}
 		sort.Strings(si.Capabilities)
+		if o, ok := ad.(adapter.Opener); ok {
+			si.Open = o.OpenHints(si)
+		}
 	}
 	return si, nil
 }
@@ -495,7 +498,7 @@ func (d *Daemon) send(ctx context.Context, c protocol.Caller, p SendParams) (any
 	return d.enqueue(ctx, from, p, nil)
 }
 
-func (d *Daemon) enqueue(ctx context.Context, from identity, p SendParams, parent *protocol.Message) (any, error) {
+func (d *Daemon) enqueue(ctx context.Context, from identity, p SendParams, parent *protocol.Message) (_ any, rerr error) {
 	cfg := d.config()
 	lim := cfg.Limits
 
@@ -594,10 +597,27 @@ func (d *Daemon) enqueue(ctx context.Context, from identity, p SendParams, paren
 			if p.New != nil {
 				s = *p.New
 			}
+			made := ""
 			if s.Workspace == "" {
 				// The command line sends its own folder; the daemon's own
 				// folder is Crewtalk's home, never a place to work in.
 				s.Workspace = from.Session.Cwd
+				// A sender in no real folder (none, or a desktop app's
+				// throwaway one) gets the agent's own place for chats that
+				// belong to no project, where its app lists them.
+				if pl, ok := ad.(adapter.Projectless); ok && (s.Workspace == "" || adapter.ScratchFolder(s.Workspace)) {
+					dir, err := pl.ProjectlessFolder(s.Title)
+					if err != nil {
+						d.log.Printf("no folder of %s's own for a new session: %v", rep.DisplayName, err)
+					} else {
+						s.Workspace, made = dir, dir
+						defer func() {
+							if rerr != nil {
+								_ = os.Remove(made) // still empty: the send failed
+							}
+						}()
+					}
+				}
 			}
 			if s.Workspace == "" {
 				return nil, protocol.Errorf(protocol.CodeInvalidOption, "your session has no folder, so give new_session.workspace: the folder the new %s session should work in", rep.DisplayName)

@@ -535,3 +535,12 @@ func (a *Adapter) Wake(ctx context.Context, nativeID, prompt string) (string, er
 func (a *Adapter) Contains(ctx context.Context, nativeID, marker string) (bool, error) {
 	return containsMarker(nativeID, marker)
 }
+
+// OpenHints implements adapter.Opener. The Antigravity app and its CLI keep
+// separate conversations: each opens only its own.
+func (a *Adapter) OpenHints(si protocol.SessionInfo) []protocol.OpenHint {
+	if IsCLI(si.NativeID) {
+		return []protocol.OpenHint{{Where: "terminal", How: "agy --conversation " + si.NativeID}}
+	}
+	return []protocol.OpenHint{{Where: "Antigravity app", How: "in its conversation list"}}
+}

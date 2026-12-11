@@ -4,6 +4,36 @@ All notable changes are listed here. Versions follow [Semantic
 Versioning](https://semver.org/). Before 1.0, minor versions may change the
 protocol or configuration.
 
+## [0.1.4] - 2026-12-11
+
+### Fixed
+
+- A message whose Codex chat could not run the turn Crewtalk's notice
+  started now fails, and its sender is told why. Before, it stayed queued
+  until it expired and the sender heard nothing: for instance, a chat set to
+  a model Codex no longer offers ("The 'gpt-5.5' model is not supported").
+  Crewtalk reads the chat's newest turn after the notice. If that turn ended
+  without taking the message, the message waits for the chat's next turn,
+  and a later message rings a notice of its own.
+- A new Codex session sent from a chat with no project folder now shows up
+  in the Codex app. Before, it worked in the sender's throwaway folder,
+  such as the Claude desktop app's scratch folder, and the Codex app listed
+  it nowhere. It now starts in `Documents/Codex/<date>/<name>`, where the
+  Codex app keeps its own chats with no project, and appears under Chats.
+
+### Added
+
+- `get_session` says how to open a session in its agent's terminal and
+  desktop app (`open`): `codex resume <id>` and where the Codex app lists
+  it, `claude --resume <id>`, `hermes --resume <id>`, and
+  `agy --conversation <id>` or the Antigravity app's conversation list.
+- `crewtalk open <session id>` opens a session in its desktop app through
+  the app's own link: `codex://threads/<id>` for Codex, and for Claude Code
+  `claude://resume?session=<id>`, which adds the session to the Claude
+  desktop app's Code tab. That app does not list sessions started with
+  `claude -p`, as Crewtalk starts new ones. Crewtalk does not open the link
+  by itself, because the app switches to the session it brings in.
+
 ## [0.1.3] - 2026-12-11
 
 ### Fixed

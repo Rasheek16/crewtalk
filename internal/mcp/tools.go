@@ -65,7 +65,7 @@ var tools = []tool{
 		})},
 	{Name: "search_sessions", method: "search_sessions", Description: "Search session titles, first prompts and directories across agents.",
 		InputSchema: obj(map[string]any{"query": str("Text to search for."), "agent": str("Optional provider filter."), "limit": num("Maximum results.")}, "query")},
-	{Name: "get_session", method: "get_session", Description: "Get metadata and the current state of one session.",
+	{Name: "get_session", method: "get_session", Description: "Get metadata and the current state of one session, and how a person opens it in its agent's terminal and desktop app (open).",
 		InputSchema: obj(map[string]any{"session_id": str("Universal session id, \"<provider>:<native id>\".")}, "session_id")},
 	{Name: "get_session_history", method: "get_session_history", Description: "Read a page of a session's native conversation (newest page first; pass next_cursor to go further back).",
 		InputSchema: obj(map[string]any{"session_id": str("Universal session id."), "cursor": str("Cursor from a previous page."), "limit": num("Items per page.")}, "session_id")},
