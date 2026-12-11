@@ -1,0 +1,76 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "crewtalk hook claude PostToolUse",
+            "timeout": 15,
+            "type": "command"
+          }
+        ],
+        "matcher": ""
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "command": "crewtalk hook claude SessionEnd",
+            "timeout": 3,
+            "type": "command"
+          }
+        ],
+        "matcher": ""
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "command": "crewtalk hook claude SessionStart",
+            "timeout": 15,
+            "type": "command"
+          },
+          {
+            "asyncRewake": true,
+            "command": "crewtalk hook claude Wait",
+            "timeout": 28800,
+            "type": "command"
+          }
+        ],
+        "matcher": ""
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "command": "crewtalk hook claude Stop",
+            "timeout": 15,
+            "type": "command"
+          },
+          {
+            "asyncRewake": true,
+            "command": "crewtalk hook claude Wait",
+            "timeout": 28800,
+            "type": "command"
+          }
+        ],
+        "matcher": ""
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "command": "crewtalk hook claude UserPromptSubmit",
+            "timeout": 15,
+            "type": "command"
+          }
+        ],
+        "matcher": ""
+      }
+    ]
+  }
+}

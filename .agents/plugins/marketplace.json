@@ -1,0 +1,20 @@
+{
+  "interface": {
+    "displayName": "Crewtalk"
+  },
+  "name": "crewtalk",
+  "plugins": [
+    {
+      "category": "Developer Tools",
+      "name": "crewtalk",
+      "policy": {
+        "authentication": "ON_INSTALL",
+        "installation": "AVAILABLE"
+      },
+      "source": {
+        "path": "./plugins/codex",
+        "source": "local"
+      }
+    }
+  ]
+}

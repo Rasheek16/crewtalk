@@ -1,0 +1,101 @@
+{
+  "author": {
+    "name": "Crewtalk contributors"
+  },
+  "description": "Talk to other AI agent sessions on this computer: ask Claude Code, Codex, Hermes or Antigravity, hand work off, and get replies back in this session.",
+  "hooks": {
+    "hooks": {
+      "PostToolUse": [
+        {
+          "hooks": [
+            {
+              "command": "crewtalk hook codex PostToolUse",
+              "timeout": 15,
+              "type": "command"
+            }
+          ],
+          "matcher": ""
+        }
+      ],
+      "SessionEnd": [
+        {
+          "hooks": [
+            {
+              "command": "crewtalk hook codex SessionEnd",
+              "timeout": 3,
+              "type": "command"
+            }
+          ],
+          "matcher": ""
+        }
+      ],
+      "SessionStart": [
+        {
+          "hooks": [
+            {
+              "command": "crewtalk hook codex SessionStart",
+              "timeout": 15,
+              "type": "command"
+            }
+          ],
+          "matcher": ""
+        }
+      ],
+      "Stop": [
+        {
+          "hooks": [
+            {
+              "command": "crewtalk hook codex Stop",
+              "timeout": 15,
+              "type": "command"
+            }
+          ],
+          "matcher": ""
+        }
+      ],
+      "UserPromptSubmit": [
+        {
+          "hooks": [
+            {
+              "command": "crewtalk hook codex UserPromptSubmit",
+              "timeout": 15,
+              "type": "command"
+            }
+          ],
+          "matcher": ""
+        }
+      ]
+    }
+  },
+  "interface": {
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "category": "Developer Tools",
+    "defaultPrompt": [
+      "Ask Claude Code for a second opinion on this change",
+      "Hand these failing tests to a new Claude Code session",
+      "Check what my other Codex session is working on"
+    ],
+    "developerName": "Crewtalk contributors",
+    "displayName": "Crewtalk",
+    "longDescription": "Crewtalk lets Codex ask Claude Code, Hermes, Antigravity and your other Codex sessions questions, hand work off, and get the replies back here. Messages to sessions that are closed resume them; replies arrive in this conversation on their own.",
+    "shortDescription": "Talk to other agent sessions"
+  },
+  "keywords": [
+    "agents",
+    "multi-agent",
+    "messaging",
+    "claude-code",
+    "codex",
+    "hermes",
+    "antigravity"
+  ],
+  "license": "Apache-2.0",
+  "mcpServers": "./.mcp.json",
+  "name": "crewtalk",
+  "skills": "./skills/",
+  "version": "0.1.0"
+}

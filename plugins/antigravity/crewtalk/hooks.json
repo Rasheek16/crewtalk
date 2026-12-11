@@ -1,0 +1,25 @@
+{
+  "crewtalk": {
+    "PreInvocation": [
+      {
+        "command": "crewtalk hook antigravity PreInvocation",
+        "timeout": 15,
+        "type": "command"
+      }
+    ],
+    "SessionStart": [
+      {
+        "command": "crewtalk hook antigravity SessionStart",
+        "timeout": 15,
+        "type": "command"
+      }
+    ],
+    "Stop": [
+      {
+        "command": "crewtalk hook antigravity Stop",
+        "timeout": 15,
+        "type": "command"
+      }
+    ]
+  }
+}

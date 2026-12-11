@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "author": {
+    "name": "Crewtalk contributors"
+  },
+  "description": "Talk to other AI agent sessions on this computer: ask Claude Code, Codex, Hermes or Antigravity, hand work off, and get replies back in this session.",
+  "keywords": [
+    "agents",
+    "multi-agent",
+    "messaging",
+    "claude-code",
+    "codex",
+    "hermes",
+    "antigravity"
+  ],
+  "license": "Apache-2.0",
+  "name": "crewtalk",
+  "version": "0.1.0"
+}

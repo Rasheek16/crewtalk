@@ -1,0 +1,49 @@
+{
+  "mcpServers": {
+    "crewtalk": {
+      "args": [
+        "mcp"
+      ],
+      "command": "crewtalk",
+      "env_vars": [
+        "CREWTALK_HOME",
+        "CREWTALK_LAUNCH_TOKEN"
+      ],
+      "tools": {
+        "get_agent_capabilities": {
+          "approval_mode": "approve"
+        },
+        "get_conversation": {
+          "approval_mode": "approve"
+        },
+        "get_inbox": {
+          "approval_mode": "approve"
+        },
+        "get_message_status": {
+          "approval_mode": "approve"
+        },
+        "get_session": {
+          "approval_mode": "approve"
+        },
+        "list_agents": {
+          "approval_mode": "approve"
+        },
+        "list_sessions": {
+          "approval_mode": "approve"
+        },
+        "reply": {
+          "approval_mode": "approve"
+        },
+        "search_sessions": {
+          "approval_mode": "approve"
+        },
+        "wait_for_messages": {
+          "approval_mode": "approve"
+        },
+        "whoami": {
+          "approval_mode": "approve"
+        }
+      }
+    }
+  }
+}

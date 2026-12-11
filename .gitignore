@@ -1,0 +1,21 @@
+# Build output
+/bin/
+/dist/
+/build/
+*.exe
+*.test
+*.out
+
+# Local Crewtalk state, if CREWTALK_HOME points inside the repo
+.crewtalk/
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Python bytecode (Hermes plugin)
+__pycache__/
+*.pyc

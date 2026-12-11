@@ -1,0 +1,203 @@
+// Package adapter defines the contract every provider integration implements.
+//
+// The communication core never contains provider-specific behavior. It asks
+// an adapter for primitives (discover, inspect, read history, observe state,
+// run one native turn, check whether a message reached a session) and makes
+// every routing decision itself from the observed state and the user's policy.
+package adapter
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/Rasheek16/crewtalk/internal/config"
+	"github.com/Rasheek16/crewtalk/internal/protocol"
+)
+
+// Capability names.
+const (
+	CapDiscover     = "discover_sessions"
+	CapHistory      = "read_history"
+	CapObserveState = "observe_state"
+	CapCreate       = "create_session"
+	CapResume       = "resume_session"
+	CapLiveDelivery = "deliver_to_running_session"
+	CapWakeIdle     = "wake_idle_session"
+	CapSteer        = "steer_active_turn"
+	CapReconcile    = "reconcile_delivery"
+	CapIdentity     = "caller_identity"
+)
+
+// Support levels for the capability matrix.
+const (
+	Verified     = "verified"
+	ManagedOnly  = "managed_sessions_only"
+	Fallback     = "documented_fallback"
+	Experimental = "experimental"
+	Unsupported  = "unsupported"
+	NotTested    = "not_tested"
+)
+
+// Report describes an installation and its verified capabilities.
+type Report struct {
+	Provider     string            `json:"provider"`
+	DisplayName  string            `json:"display_name"`
+	Installed    bool              `json:"installed"`
+	Version      string            `json:"version,omitempty"`
+	Command      string            `json:"command,omitempty"`
+	Capabilities map[string]string `json:"capabilities"`
+	Options      OptionSpec        `json:"new_session_options"`
+	Notes        []string          `json:"notes,omitempty"`
+}
+
+// OptionSpec lists the options a sender may choose for a new session.
+type OptionSpec struct {
+	Models         []string          `json:"models,omitempty"`
+	ModelsFreeForm bool              `json:"models_free_form,omitempty"`
+	Efforts        []string          `json:"efforts,omitempty"`
+	Modes          []string          `json:"modes,omitempty"`
+	Extra          map[string]string `json:"options,omitempty"`
+}
+
+// ListFilter narrows session discovery.
+type ListFilter struct {
+	Workspaces []string // only sessions whose cwd is inside one of these
+	// Cwd asks for the sessions of this one directory. Adapters that can
+	// filter natively do; the core filters every result again.
+	Cwd   string
+	Query string
+	Limit int
+}
+
+// TurnRequest asks an adapter to run one native turn.
+type TurnRequest struct {
+	// NativeID is the existing session to resume; empty for a new session.
+	NativeID string
+	// New holds validated options for a new session.
+	New *protocol.NewSessionSpec
+	// Cwd is the directory the native agent runs in.
+	Cwd string
+	// Prompt is the rendered Crewtalk envelope.
+	Prompt string
+	// LaunchToken identifies the launched process to Crewtalk's MCP server.
+	LaunchToken string
+	// CrewtalkExe is the absolute path of the crewtalk binary, for MCP/hook wiring.
+	CrewtalkExe string
+	// CrewtalkHome is passed through so child integrations find the daemon.
+	CrewtalkHome string
+	Timeout      time.Duration
+	// TrustCrewtalkTools pre-approves Crewtalk's own MCP tools for this turn.
+	TrustCrewtalkTools bool
+	// ResumeMode is the execution/permission mode to apply when resuming:
+	// the mode the session was created with, or the user's turn_mode cap.
+	ResumeMode string
+}
+
+// TurnObserver receives turn lifecycle events.
+type TurnObserver struct {
+	// Session is called once the native session id is known.
+	Session func(nativeID string)
+	// Delivered is called with evidence once the native agent has accepted
+	// the prompt into the session.
+	Delivered func(evidence string)
+	// Approval is called when the turn requests a human approval.
+	Approval func(detail string)
+	// HookSession returns the session a hook of this provider registered,
+	// at or after since, for the agent process pid. Adapters whose agents
+	// report a new session's id late use it to learn the id early.
+	HookSession func(pid int, since time.Time) (nativeID string, ok bool)
+}
+
+// TurnResult reports how a turn ended.
+type TurnResult struct {
+	NativeID  string
+	Delivered bool
+	Completed bool
+	Evidence  string
+	Err       error
+	// Uncertain is set when the adapter cannot tell whether the prompt
+	// reached the session (for example the process died mid-start).
+	Uncertain bool
+	// ApprovalsDenied counts approval requests that no human could answer.
+	ApprovalsDenied int
+	// FinalText is the session's last message in the turn, when the
+	// adapter can see it. Crewtalk sends it back to the sender when the
+	// recipient ends its turn without calling reply.
+	FinalText string
+}
+
+// Adapter is implemented by every provider integration.
+type Adapter interface {
+	Name() string
+	Detect(ctx context.Context, cfg config.Config) Report
+	ListSessions(ctx context.Context, f ListFilter) ([]protocol.SessionInfo, error)
+	GetSession(ctx context.Context, nativeID string) (protocol.SessionInfo, error)
+	History(ctx context.Context, nativeID, cursor string, limit int) (protocol.History, error)
+	// LiveState reports the session's state as the provider itself sees it.
+	LiveState(ctx context.Context, nativeID string) (protocol.SessionState, string, int, error)
+	// ValidateNew checks sender-chosen options against verified capabilities
+	// and the user's policy. It must reject anything that widens permissions.
+	ValidateNew(ctx context.Context, spec *protocol.NewSessionSpec, policy config.Provider) error
+	// RunTurn runs one native turn in a new or existing session and blocks
+	// until the turn ends, the context is cancelled or the timeout fires.
+	RunTurn(ctx context.Context, req TurnRequest, obs TurnObserver) TurnResult
+	// Contains reports whether the session's native history contains marker.
+	// Used to reconcile deliveries whose outcome is uncertain.
+	Contains(ctx context.Context, nativeID, marker string) (bool, error)
+}
+
+// Steerer is implemented by adapters that can inject into an active turn the
+// adapter itself is driving.
+type Steerer interface {
+	Steer(ctx context.Context, nativeID, prompt string) (bool, error)
+}
+
+// Waker is implemented by adapters that can hand a message to a session a
+// person has open in the agent's own window, to run as that window's next
+// turn (for Codex, `codex queue`). evidence says how it was handed over.
+type Waker interface {
+	Wake(ctx context.Context, nativeID, prompt string) (evidence string, err error)
+}
+
+// Availability is implemented by adapters whose sessions take messages only
+// while the agent's app is running (Antigravity keeps every conversation
+// inside its app). While it is not, Crewtalk keeps the message waiting
+// instead of starting a turn; why says what it waits for.
+type Availability interface {
+	Available(ctx context.Context) (ok bool, why string)
+}
+
+// ErrNotFound is returned when a session does not exist.
+var ErrNotFound = errors.New("session not found")
+
+// Registry holds the configured adapters.
+type Registry struct {
+	order    []string
+	adapters map[string]Adapter
+}
+
+// NewRegistry builds a registry from adapters.
+func NewRegistry(as ...Adapter) *Registry {
+	r := &Registry{adapters: map[string]Adapter{}}
+	for _, a := range as {
+		r.order = append(r.order, a.Name())
+		r.adapters[a.Name()] = a
+	}
+	return r
+}
+
+// Get returns an adapter by provider name.
+func (r *Registry) Get(name string) (Adapter, bool) {
+	a, ok := r.adapters[name]
+	return a, ok
+}
+
+// All returns adapters in registration order.
+func (r *Registry) All() []Adapter {
+	out := make([]Adapter, 0, len(r.order))
+	for _, n := range r.order {
+		out = append(out, r.adapters[n])
+	}
+	return out
+}

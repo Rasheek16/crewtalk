@@ -1,0 +1,116 @@
+# Changelog
+
+All notable changes are listed here. Versions follow [Semantic
+Versioning](https://semver.org/). Before 1.0, minor versions may change the
+protocol or configuration.
+
+## [0.1.0] - 2026-12-09
+
+First public release, an early proof of concept.
+
+### Added
+
+- One-line install: `curl -fsSL .../install.sh | sh` on macOS and Linux,
+  `irm .../install.ps1 | iex` on Windows. The installer checks the
+  download's SHA-256 checksum, puts `crewtalk` on your `PATH`, and runs
+  `crewtalk setup`, which installs the plugin into every supported agent it
+  finds and starts Crewtalk, without asking anything. Nothing to configure.
+  On Windows, double-clicking `crewtalk.exe` from the release zip does the
+  same. Running the installer again updates Crewtalk in place, also while
+  agent sessions still run an older copy; the daemon deletes the old
+  copies once nothing uses them.
+- Setup runs once. One plugin install covers each agent everywhere it runs
+  (command line, VS Code-based editor extensions, desktop app), and setup
+  finds an agent installed only as an editor extension or a desktop app.
+  Crewtalk starts at sign-in, and its daemon keeps the setup current: it sets
+  up agents installed later, refreshes the plugins after a Crewtalk update
+  or move, and reinstalls a plugin an agent update dropped, but never re-adds
+  one the person removed. `crewtalk setup --check` runs that check at once;
+  `keep_agents_set_up` turns it off.
+- Setup marks the Codex plugin's own hooks trusted through Codex's settings
+  interface, so Codex does not ask the person to review them.
+- Local daemon with a SQLite message store, authenticated localhost RPC, and
+  separate delivery and execution states for every message.
+- Native plugins for Claude Code, Codex and Hermes Agent, installed with
+  each agent's own plugin command (`crewtalk setup`). Each gives the agent
+  Crewtalk's 14 tools (discover sessions, read history, send, reply, inbox,
+  conversation and status, wait, and cancel), tells it when to use them so
+  the user never has to mention Crewtalk, and adds the hooks that deliver
+  messages into open sessions. An agent that sends a message keeps working;
+  the answer reaches its session on its own, and agents do not answer an
+  answer just to acknowledge it. Hermes gets native tools and in-process
+  hooks. Open, idle windows of all three are woken when a message arrives
+  (Hermes through its plugin interface, `inject_message`), so an answer
+  appears without the person typing. The repository is also a Claude Code
+  and Codex plugin marketplace.
+- Adapters for Claude Code, OpenAI Codex and Hermes Agent: discover, read,
+  create and resume sessions natively; deliver into open sessions through
+  hooks; steer Codex turns Crewtalk runs; reconcile deliveries after a crash.
+- Google Antigravity support: an adapter for the Antigravity desktop app
+  (its local conversation service and its own `agentapi send-message`) and
+  a plugin in `~/.gemini/config/plugins/crewtalk` with Crewtalk's tools, a
+  rule and skill, and hooks that hand a message to a busy conversation
+  before its next model call. Antigravity conversations take messages only
+  while the app runs; messages for it wait, without failing, until it does.
+- Setup allows Crewtalk's `reply` tool in Claude Code, whose auto mode
+  otherwise refused it, and `reply` and the read-only tools in Antigravity,
+  which otherwise asks before every call. Sending and starting sessions keep
+  each agent's normal approval.
+- Identity from runtime evidence (launch tokens, agent session variables,
+  Codex request metadata, the process tree), never from the model. A launch
+  token counts only for the agent it was issued to, so it cannot identify a
+  different agent that inherited it.
+- Every session of every installed agent is reachable, in any folder.
+  Optional limits: a `workspaces` folder list, communication rules, allowed
+  modes and models. Loop, rate, repeat, wake-up and size limits are always
+  on.
+- Open windows wake up: when a message arrives for a Claude Code (2.1.337 or
+  later) or Codex session a person has open and idle, the window starts a
+  turn with it on its own, through a background hook in Claude Code and
+  `codex queue` in Codex. Busy sessions get it at their next hook.
+- The sender always hears back: when a turn that had its message ends
+  without `reply`, Crewtalk sends the sender that session's last message (for
+  sessions Crewtalk runs) or a notice that no answer came (for open windows,
+  also when the message arrived while the window was busy, in which case the
+  notice says an answer may still come later). Failed deliveries and failed
+  turns produce a notice with the reason.
+- `send_message` reaches "the Codex session working in this folder" in one
+  call: `to: "codex"` with `folder`. Agents no longer have to look the
+  session up first, which also helps small local models that fumble a
+  second tool call. `crewtalk send --to codex --folder <path>` does the same.
+- The daemon works from its own folder (`~/.crewtalk`), so it never keeps
+  the folder it was started from in use; on Windows such a folder could not
+  be renamed or deleted while Crewtalk ran.
+- The Codex plugin approves `reply` and Crewtalk's read-only tools, which
+  Codex's automatic approval review otherwise refused; tools carry the
+  standard MCP read-only and local-only hints.
+- CLI: `setup`, `install`, `uninstall`, `doctor`, `start`, `stop`, `status`,
+  `agents`, `sessions`, `send`, `inbox`, `messages`, `logs`.
+- `crewtalk setup` and `crewtalk install` remove the settings-file setup of
+  earlier builds (backing files up first); `crewtalk uninstall` removes the
+  plugin from every agent and stops Crewtalk.
+- Release archives named `crewtalk_<os>_<arch>`, so the latest release always
+  has the same download links.
+
+### Tested
+
+- All 23 required scenarios were run live with Claude Code 2.1.337 and Codex
+  CLI 0.153.3 on Windows 11, three of them with documented limits (open
+  interactive sessions, and Codex native defaults on the test account). The
+  applicable scenarios were repeated with Hermes Agent 0.14.0. The plugins
+  were tested live for Claude Code (including use without being told),
+  for Codex installation and hooks, and for Hermes with a scripted stand-in
+  model. The installers were run on Windows (PowerShell 5.1) and Linux;
+  the macOS installer runs only in CI. Claude Code and Codex were also
+  tested in their own terminal windows: a Claude window and a Codex window
+  asked and answered each other with nobody typing after the first prompt.
+  Antigravity 2.39.0 was tested live on the real install: new and idle
+  conversations, a conversation busy with a turn, a Claude window asking
+  Antigravity, history, a daemon killed mid-delivery, and messages waiting
+  while the app is closed (their delivery once it starts again was
+  simulated). On the real install, closed
+  Claude, Codex and Hermes sessions were asked questions from open windows
+  and resumed to answer, a busy Hermes window took two messages at once, and
+  a busy Claude window answered between two of its commands. See
+  [docs/testing.md](docs/testing.md), which also lists what was not
+  tested.

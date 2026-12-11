@@ -1,0 +1,24 @@
+name: crewtalk
+version: 0.1.0
+description: "Talk to other AI agent sessions on this computer: ask Claude Code, Codex, Hermes or Antigravity, hand work off, and get replies back in this session."
+author: "Crewtalk contributors"
+provides_tools:
+  - crewtalk_whoami
+  - crewtalk_list_agents
+  - crewtalk_get_agent_capabilities
+  - crewtalk_list_sessions
+  - crewtalk_search_sessions
+  - crewtalk_get_session
+  - crewtalk_get_session_history
+  - crewtalk_send_message
+  - crewtalk_reply
+  - crewtalk_get_inbox
+  - crewtalk_get_message_status
+  - crewtalk_get_conversation
+  - crewtalk_wait_for_messages
+  - crewtalk_cancel_message
+hooks:
+  - on_session_start
+  - pre_llm_call
+  - on_session_end
+  - on_session_finalize

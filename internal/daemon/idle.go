@@ -1,0 +1,203 @@
+package daemon
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"github.com/Rasheek16/crewtalk/internal/adapter"
+	"github.com/Rasheek16/crewtalk/internal/protocol"
+	"github.com/Rasheek16/crewtalk/internal/store"
+	"github.com/Rasheek16/crewtalk/internal/sysx"
+)
+
+// IdleWait is sent by an agent's background "wait" hook after a turn ends in
+// a session a person has open. The daemon holds the request until a message
+// for that session arrives, then hands it over so the hook can wake the
+// session with it. Without this, a reply to an open but idle session would
+// wait until the person typed something.
+type IdleWait struct {
+	Provider  string `json:"provider"`
+	SessionID string `json:"session_id"`
+	Cwd       string `json:"cwd"`
+	AgentPID  int    `json:"agent_pid"`
+	// MaxSeconds bounds one request; the hook asks again until its own
+	// deadline.
+	MaxSeconds int `json:"max_seconds"`
+}
+
+// IdleReply is the answer to IdleWait. Done tells the hook to stop waiting:
+// a newer wait replaced it, the session ended, or Crewtalk is driving it.
+type IdleReply struct {
+	HookReply
+	Done bool `json:"done,omitempty"`
+}
+
+func (d *Daemon) idleWait(ctx context.Context, p IdleWait) (IdleReply, error) {
+	if _, ok := d.reg.Get(p.Provider); !ok || protocol.ValidateNativeID(p.SessionID) != nil {
+		return IdleReply{Done: true}, nil
+	}
+	cfg := d.config()
+	if !cfg.AutoWake || !cfg.InWorkspace(p.Cwd) {
+		return IdleReply{Done: true}, nil
+	}
+	uid := p.Provider + ":" + p.SessionID
+	if p.AgentPID > 0 {
+		_ = d.store.SetSessionState(uid, protocol.SessionIdle, "hook:Stop", p.AgentPID)
+	}
+	d.idleMu.Lock()
+	if d.idleGen == nil {
+		d.idleGen = map[string]int{}
+	}
+	d.idleGen[uid]++
+	gen := d.idleGen[uid]
+	d.idleMu.Unlock()
+	current := func() bool {
+		d.idleMu.Lock()
+		defer d.idleMu.Unlock()
+		return d.idleGen[uid] == gen
+	}
+	max := time.Duration(p.MaxSeconds) * time.Second
+	if max <= 0 || max > 10*time.Minute {
+		max = 10 * time.Minute
+	}
+	deadline := time.Now().Add(max)
+	for {
+		if !current() || d.busyOwner(uid) != "" {
+			return IdleReply{Done: true}, nil
+		}
+		if p.AgentPID > 0 && !sysx.Alive(p.AgentPID) {
+			// The window closed without a SessionEnd hook (a killed
+			// terminal, for example).
+			_ = d.store.SetSessionState(uid, protocol.SessionDormant, "wait hook's agent process exited", 0)
+			return IdleReply{Done: true}, nil
+		}
+		if rec, _, ok, _ := d.store.GetSession(uid); ok && rec.State == protocol.SessionDormant {
+			return IdleReply{Done: true}, nil
+		}
+		if r, ok := d.claimForWake(uid, p.Provider); ok {
+			return IdleReply{HookReply: r}, nil
+		}
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
+			return IdleReply{}, nil
+		}
+		ch := make(chan struct{}, 1)
+		d.waitMu.Lock()
+		d.waiters[uid] = append(d.waiters[uid], ch)
+		d.waitMu.Unlock()
+		recheck := 15 * time.Second
+		if remaining < recheck {
+			recheck = remaining
+		}
+		select {
+		case <-ch:
+		case <-time.After(recheck):
+		case <-ctx.Done():
+			return IdleReply{Done: true}, nil
+		case <-d.ctx.Done():
+			// Crewtalk is stopping (an update or a restart), not the
+			// session: the hook waits again on the next daemon.
+			return IdleReply{}, nil
+		}
+	}
+}
+
+// claimForWake claims the messages that may wake an idle session: not those
+// whose sender asked Crewtalk not to wake the recipient, and not past the
+// conversation's wake-up budget.
+func (d *Daemon) claimForWake(uid, provider string) (HookReply, bool) {
+	pending, err := d.store.Pending(uid, 20)
+	if err != nil || len(pending) == 0 {
+		return HookReply{}, false
+	}
+	cfg := d.config()
+	var ids []string
+	for _, m := range pending {
+		if m.Delivery.Mode == "queue" || (m.Delivery.Wake != nil && !*m.Delivery.Wake) {
+			continue
+		}
+		if d.store.CountEvents(m.ConversationID, "wake") >= cfg.Limits.MaxWakesPerConv {
+			continue
+		}
+		ids = append(ids, m.ID)
+		if len(ids) == 5 {
+			break
+		}
+	}
+	if len(ids) == 0 {
+		return HookReply{}, false
+	}
+	token := protocol.NewToken()
+	msgs, err := d.store.ClaimIDs(ids, token, 2*time.Minute)
+	if err != nil || len(msgs) == 0 {
+		return HookReply{}, false
+	}
+	out := make([]string, 0, len(msgs))
+	for _, m := range msgs {
+		out = append(out, m.ID)
+		d.store.AddEvent(m.ID, "wake", "waking the open, idle "+provider+" session "+uid)
+		d.store.AddEvent(m.ID, "delivering", "claimed by the "+provider+" wait hook")
+	}
+	return HookReply{Inject: RenderEnvelope(msgs, d.titles(msgs...)), ClaimToken: token, MessageIDs: out}, true
+}
+
+// endIdleWait tells any background wait hook of the session to stop.
+func (d *Daemon) endIdleWait(uid string) {
+	d.idleMu.Lock()
+	if d.idleGen == nil {
+		d.idleGen = map[string]int{}
+	}
+	d.idleGen[uid]++
+	d.idleMu.Unlock()
+	d.notifyWaiters(uid)
+}
+
+// QueueVia prefixes DeliveredVia for messages handed to an open window's own
+// queue; wakeFailed prefixes LastError when that failed.
+const (
+	QueueVia   = "queue:"
+	wakeFailed = "wake failed: "
+)
+
+// wakeOpen hands a message to a session that is open in the agent's own
+// window and idle, when the agent can take it as the window's next turn (see
+// adapter.Waker). It respects the sender's wake preference and the
+// conversation's wake-up budget, and reports whether the message was handed
+// over.
+func (d *Daemon) wakeOpen(ad adapter.Adapter, m protocol.Message, si protocol.SessionInfo) bool {
+	w, ok := ad.(adapter.Waker)
+	if !ok {
+		return false
+	}
+	cfg := d.config()
+	if !cfg.AutoWake || m.Delivery.Mode == "queue" || (m.Delivery.Wake != nil && !*m.Delivery.Wake) {
+		return false
+	}
+	if strings.HasPrefix(m.LastError, wakeFailed) {
+		return false // it failed once for this message: wait for the hooks
+	}
+	if d.store.CountEvents(m.ConversationID, "wake") >= cfg.Limits.MaxWakesPerConv {
+		return false
+	}
+	if ok, _ := d.store.UpdateMessageChanged(m.ID, store.Update{Delivery: ptr(protocol.DeliveryDelivering), IncAttempts: true, WaitingFor: ptr(""), IfUndelivered: true}); !ok {
+		return true // a hook took it meanwhile
+	}
+	ctx, cancel := context.WithTimeout(d.ctx, 90*time.Second)
+	evidence, err := w.Wake(ctx, si.NativeID, RenderEnvelope([]protocol.Message{m}, d.titles(m)))
+	cancel()
+	if err != nil {
+		// Hand it back to the hooks, which deliver it when the person next
+		// uses the window.
+		d.store.AddEvent(m.ID, "wake_failed", err.Error())
+		_ = d.store.UpdateMessage(m.ID, store.Update{Delivery: ptr(protocol.DeliveryQueued), LastError: ptr(wakeFailed + err.Error())})
+		m.LastError = wakeFailed + err.Error()
+		return false
+	}
+	via := QueueVia + ad.Name()
+	_ = d.store.UpdateMessage(m.ID, store.Update{Delivery: ptr(protocol.DeliveryDelivered), Execution: ptr(protocol.ExecProcessing), DeliveredVia: &via, MarkDelivered: true})
+	d.store.AddEvent(m.ID, "wake", "handed to the open, idle session "+si.UID+" as its next turn")
+	d.store.AddEvent(m.ID, "delivered", evidence)
+	d.notifyWaiters(m.To.UID())
+	return true
+}

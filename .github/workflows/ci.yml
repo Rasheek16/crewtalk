@@ -1,0 +1,103 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        if: runner.os == 'Linux'
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - name: vet
+        run: go vet ./...
+      - name: test
+        run: go test -count=1 ./...
+      - name: build
+        run: go build -o crewtalk-ci ./cmd/crewtalk
+
+  licenses:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: dependency licenses are permissive
+        run: bash scripts/check-licenses.sh
+      - name: third-party notices can be generated
+        run: bash scripts/third-party-notices.sh notices.txt
+      - name: known vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  release-files:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: installer passes shellcheck
+        run: shellcheck scripts/install.sh scripts/build-release.sh
+      - name: build release files
+        run: bash scripts/build-release.sh 0.0.0-ci
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  installers:
+    needs: release-files
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - name: install.sh (piped, with a scratch home)
+        if: runner.os != 'Windows'
+        run: |
+          python3 -m http.server 8765 --directory dist >/dev/null 2>&1 &
+          sleep 2
+          export HOME="$RUNNER_TEMP/home" SHELL=/bin/bash CREWTALK_DOWNLOAD_URL=http://127.0.0.1:8765 CREWTALK_NO_SETUP=1
+          mkdir -p "$HOME"
+          curl -fsSL http://127.0.0.1:8765/install.sh | sh
+          "$HOME/.local/bin/crewtalk" version | grep -q "crewtalk 0.0.0-ci"
+          grep -q 'Added by the Crewtalk installer' "$HOME/.bashrc"
+          # A second run upgrades in place and does not add PATH twice.
+          curl -fsSL http://127.0.0.1:8765/install.sh | sh
+          test "$(grep -c 'Added by the Crewtalk installer' "$HOME/.bashrc")" = 1
+      - name: install.ps1 (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $server = Start-Process python -ArgumentList '-m','http.server','8765','--directory','dist' -PassThru -WindowStyle Hidden
+          Start-Sleep 2
+          $env:CREWTALK_DOWNLOAD_URL = 'http://127.0.0.1:8765'
+          $env:CREWTALK_NO_SETUP = '1'
+          $env:CREWTALK_INSTALL_DIR = "$env:RUNNER_TEMP\crewtalk-bin"
+          irm http://127.0.0.1:8765/install.ps1 | iex
+          irm http://127.0.0.1:8765/install.ps1 | iex
+          $v = & "$env:RUNNER_TEMP\crewtalk-bin\crewtalk.exe" version
+          if ($v -ne 'crewtalk 0.0.0-ci') { throw "unexpected version: $v" }
+          $p = (Get-Item HKCU:\Environment).GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+          if (@($p -split ';' | Where-Object { $_ -eq "$env:RUNNER_TEMP\crewtalk-bin" }).Count -ne 1) { throw "PATH entry missing or repeated: $p" }
+          Stop-Process $server

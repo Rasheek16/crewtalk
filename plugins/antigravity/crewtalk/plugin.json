@@ -1,0 +1,8 @@
+{
+  "author": {
+    "name": "Crewtalk contributors"
+  },
+  "description": "Talk to other AI agent sessions on this computer: ask Claude Code, Codex, Hermes or Antigravity, hand work off, and get replies back in this session.",
+  "displayName": "Crewtalk",
+  "name": "crewtalk"
+}
