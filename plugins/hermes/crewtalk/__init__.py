@@ -60,9 +60,14 @@ def _error(code, message):
 
 
 def _tool(name, timeout):
-    def handler(args, **_kwargs):
+    def handler(args, **kwargs):
+        # Hermes passes the calling agent's session id. Prefer it to
+        # HERMES_SESSION_ID: that variable is process-wide, and Hermes'
+        # background review overwrites it with a throwaway id it never saves,
+        # which made every later tool call fail with session_not_found.
+        sid = kwargs.get("session_id") or ""
         try:
-            p = _run(["tool", name], args or {}, timeout)
+            p = _run(["tool", name], args or {}, timeout, sid)
         except subprocess.TimeoutExpired:
             return _error("timeout", "Crewtalk did not answer in time")
         except OSError as exc:

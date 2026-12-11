@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -121,6 +122,52 @@ func TestHermesTools(t *testing.T) {
 	}
 	if !seen["crewtalk_send_message"] || !seen["crewtalk_reply"] {
 		t.Fatal("core tools missing")
+	}
+}
+
+// TestHermesToolUsesCallerSession runs the generated Hermes plugin: a tool
+// call must name the session Hermes passes the handler, not HERMES_SESSION_ID,
+// which Hermes' background review leaves set to an id it never saves.
+func TestHermesToolUsesCallerSession(t *testing.T) {
+	python := ""
+	for _, name := range []string{"python3", "python"} {
+		if p, err := exec.LookPath(name); err == nil && exec.Command(p, "-c", "pass").Run() == nil {
+			python = p
+			break
+		}
+	}
+	if python == "" {
+		t.Skip("python not available")
+	}
+	pluginFile := filepath.Join(t.TempDir(), "crewtalk_plugin.py")
+	if err := os.WriteFile(pluginFile, Files(Options{})[HermesDir+"/__init__.py"], 0o644); err != nil {
+		t.Fatal(err)
+	}
+	script := `
+import importlib.util, os, sys
+spec = importlib.util.spec_from_file_location("crewtalk_plugin", sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+seen = []
+class Done:
+    stdout, stderr, returncode = "{}", "", 0
+def run(argv, **kw):
+    seen.append(kw["env"].get("CREWTALK_HERMES_SESSION", ""))
+    return Done()
+m.subprocess.run = run
+os.environ["HERMES_SESSION_ID"] = "phantom"
+m._tool("reply", 5)({}, session_id="real")
+m._tool("reply", 5)({})
+print(" ".join(seen))
+`
+	cmd := exec.Command(python, "-I", "-c", script, pluginFile)
+	cmd.Env = os.Environ()
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if got := strings.TrimSpace(string(out)); got != "real phantom" {
+		t.Fatalf("sessions = %q, want the caller's session first and HERMES_SESSION_ID only as the fallback", got)
 	}
 }
 
