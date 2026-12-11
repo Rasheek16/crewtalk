@@ -4,6 +4,22 @@ All notable changes are listed here. Versions follow [Semantic
 Versioning](https://semver.org/). Before 1.0, minor versions may change the
 protocol or configuration.
 
+## [0.1.6] - 2026-12-11
+
+### Fixed
+
+- Hermes can answer messages again after its background review runs. The
+  review starts a throwaway agent that overwrites `HERMES_SESSION_ID` for
+  the whole Hermes process, and the Hermes plugin used that variable to
+  name the caller of every tool call. After the first review, `reply`,
+  `send_message` and the other tools went out under a session Hermes never
+  saved, and Crewtalk answered `session_not_found`; messages still arrived,
+  but Hermes could not answer them. The plugin now uses the session id
+  Hermes passes with each tool call, and reads the variable only when that
+  is missing. With Crewtalk set to keep agents set up, as it is by default,
+  it refreshes the plugin within a few minutes; otherwise run
+  `crewtalk setup hermes`.
+
 ## [0.1.5] - 2026-12-11
 
 ### Fixed

@@ -17,7 +17,7 @@ you never have to mention Crewtalk. Behind the plugins is a single Go binary: a
 small local daemon with a SQLite message store, and one adapter per agent
 that drives the agent's own native resume and session interfaces.
 
-> **Status: v0.1.5, an early proof of concept.** It works, and every claim in
+> **Status: v0.1.6, an early proof of concept.** It works, and every claim in
 > the capability table below comes from a live test, but it has been tested
 > live on one Windows 11 machine only. Read [what was tested](docs/testing.md)
 > before you rely on it.
