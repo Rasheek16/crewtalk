@@ -1,6 +1,6 @@
 module github.com/Rasheek16/crewtalk
 
-go 1.26.1
+go 1.26.12
 
 require (
 	golang.org/x/sys v0.49.0
