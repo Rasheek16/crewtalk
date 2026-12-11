@@ -277,6 +277,16 @@ tests with a stand-in `agy`; it has not been run end to end yet.
 | Opening a window fires a hook | no | Opening an existing conversation in a window ran no hook, so the window's lock, not its hooks, tells Crewtalk it is open. |
 | A conversation's identity in tool calls | verified | In an `agy` turn, Crewtalk's `whoami` tool named the conversation (`antigravity:<id>`). |
 
+### Codex desktop app
+
+Run on 2026-12-11 on the tester's Windows machine with the Codex desktop app
+(26.1123, bundling Codex 0.173.0-alpha) open.
+
+| Test | Result | Evidence |
+|---|---|---|
+| A message to a chat the app has open | verified, then changed | Codex refused to resume the chat ("already has an active writer"), and Crewtalk 0.1.2 handed the message to `codex queue`. The app ran it in that chat within seconds, but showed the whole Crewtalk message as the person's own. 0.1.3 queues a one-line notice instead; that path has unit tests, not a live run. |
+| Seeing that the app has a chat open | verified | Every chat the app had loaded had its `thread-writer-locks/<id>.lock` open in one process, the app's own `codex app-server` (a child of `ChatGPT.exe`), and Windows' Restart Manager reported it without touching the lock. |
+
 ## Model behavior worth knowing
 
 In the first approval tests, Claude and Hermes declined on their own judgment

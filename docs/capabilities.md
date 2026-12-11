@@ -75,16 +75,25 @@ labels here, and they change only when a live test changes them.
    arrives, Claude Code starts a turn with it in the open window, shown as
    "Stop hook feedback". Older versions get messages at the session's next
    hook (see 4).
-9. Crewtalk hands the message to `codex queue`, and the Codex window that has
-   the session open runs it as its next turn. Crewtalk does this when the
-   plugin's hooks (trusted by setup) report the window open and idle, and
-   when Codex refuses to resume the thread because another of its processes
-   has it open ("already has an active writer"), as the Codex desktop app
-   does for a chat it has loaded. That app checks the queue about every ten
-   seconds and runs a queued message when the thread is idle; a thread whose
-   last turn was interrupted holds its queue until its next turn ends. If
-   `codex queue` fails, the message waits for the hooks. Verified with Codex
-   CLI 0.153.3; the desktop app path is not yet verified live.
+9. Codex shows whatever `codex queue` hands it as the person's own message,
+   so Crewtalk queues a one-line notice, not the message:
+   `[Crewtalk] New reply from Claude Code ("<title>")`. The turn that
+   notice starts takes the message through the plugin's hooks, which add it
+   as context, or the session reads it with `get_inbox`. One notice covers
+   every message that arrives before its turn starts.
+   - **When it rings:** the hooks report the window open and idle, or
+     another Codex process has the thread open. Crewtalk sees the latter
+     from `thread-writer-locks/<id>.lock` in Codex's home, by asking the
+     system which process has that file open (Windows' Restart Manager,
+     `lsof` elsewhere), without taking the lock.
+   - **The Codex desktop app** keeps a chat it has loaded open until it
+     quits. It checks the queue about every ten seconds and runs a queued
+     notice when the thread is idle. A thread whose last turn was
+     interrupted holds its queue until its next turn ends.
+   - **Verified:** waking a window through `codex queue`, with Codex CLI
+     0.153.3, and the lock owner (the desktop app's own `codex app-server`)
+     on the tester's machine. The notice in the desktop app is not yet
+     verified live.
 10. Antigravity runs every conversation inside its desktop app, in one
     language server. While the app runs, Crewtalk lists conversations and
     reads their run state (idle, running) through the app's local

@@ -71,6 +71,8 @@ type Daemon struct {
 	idleGen  map[string]int // the newest wait hook per open session
 	sweepMu  sync.Mutex
 	sweptAt  time.Time // the last check for windows that closed unreported
+	bellMu   sync.Mutex
+	bells    map[string]string // session uid -> the message its last doorbell notice was for
 }
 
 // Options configures a daemon.

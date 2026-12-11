@@ -771,6 +771,76 @@ func (w *wakingFake) Wake(ctx context.Context, id, prompt string) (string, error
 	return "queued", nil
 }
 
+// bellFake is an agent that shows a queued wake-up as its person's own
+// message (Codex): Crewtalk rings a doorbell instead of queuing the message.
+type bellFake struct{ *wakingFake }
+
+func (bellFake) RingsDoorbell() bool { return true }
+
+// The window gets a one-line notice, never the message; the turn the notice
+// starts takes the message, and any that arrived meanwhile, through its
+// hooks. A later message rings again.
+func TestADoorbellWindowGetsANoticeAndItsHooksTheMessage(t *testing.T) {
+	d, fa, _ := testDaemon(t, nil)
+	wf := &wakingFake{fakeAdapter: fa}
+	d.reg = adapter.NewRegistry(bellFake{wf})
+	fa.states["b"] = protocol.SessionIdle
+	r, _ := send(t, d, "a", SendParams{To: "fake:b", Message: "the plan is X"})
+	settle(d)
+	m := msg(t, d, r.MessageID)
+	if len(wf.woken) != 1 || strings.Contains(wf.woken[0], "the plan is X") || strings.Contains(wf.woken[0], "crewtalk-message") || !strings.Contains(wf.woken[0], "[Crewtalk] New message from") {
+		t.Fatalf("woken %q", wf.woken)
+	}
+	if m.DeliveryState != protocol.DeliveryQueued || m.WaitingFor != doorbellWait || m.Attempts != 0 || fa.turnCount() != 0 {
+		t.Fatalf("got %s waiting for %q, %d attempts, %d turns", m.DeliveryState, m.WaitingFor, m.Attempts, fa.turnCount())
+	}
+	r2, _ := send(t, d, "a", SendParams{To: "fake:b", Message: "and Y"})
+	settle(d)
+	settle(d)
+	if len(wf.woken) != 1 {
+		t.Fatalf("rang again while the first notice waits: %q", wf.woken)
+	}
+	out, err := d.hookEvent(context.Background(), HookEvent{Provider: "fake", Event: "UserPromptSubmit", SessionID: "b", Cwd: fa.sessions["b"].Cwd})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hr := out.(HookReply)
+	if !strings.Contains(hr.Inject, "the plan is X") || !strings.Contains(hr.Inject, "and Y") || hr.ClaimToken == "" {
+		t.Fatalf("the hook did not get both messages: %+v", hr)
+	}
+	if _, err := d.ackPickup(hr.ClaimToken, "fake:UserPromptSubmit"); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{r.MessageID, r2.MessageID} {
+		if m := msg(t, d, id); m.DeliveryState != protocol.DeliveryDelivered || m.DeliveredVia != "hook:fake:UserPromptSubmit" {
+			t.Fatalf("%s: %s via %q", id, m.DeliveryState, m.DeliveredVia)
+		}
+	}
+	if _, err := d.hookEvent(context.Background(), HookEvent{Provider: "fake", Event: "Stop", SessionID: "b", Cwd: fa.sessions["b"].Cwd}); err != nil {
+		t.Fatal(err)
+	}
+	rep, _ := send(t, d, "a", SendParams{To: "fake:b", Message: "one more", ParentID: r.MessageID})
+	settle(d)
+	if len(wf.woken) != 2 || !strings.Contains(wf.woken[1], "[Crewtalk] New") || strings.Contains(wf.woken[1], "one more") {
+		t.Fatalf("a later message: woken %q (%s)", wf.woken, msg(t, d, rep.MessageID).DeliveryState)
+	}
+}
+
+// A thread Codex will not resume because another window holds it gets the
+// notice too.
+func TestADoorbellRingsWhenTheSessionIsOpenElsewhere(t *testing.T) {
+	d, fa, _ := testDaemon(t, nil)
+	wf := &wakingFake{fakeAdapter: fa}
+	d.reg = adapter.NewRegistry(bellFake{wf})
+	fa.heldElsewhere = map[string]bool{"b": true}
+	r, _ := send(t, d, "a", SendParams{To: "fake:b", Message: "how are you?"})
+	settle(d)
+	m := msg(t, d, r.MessageID)
+	if len(wf.woken) != 1 || strings.Contains(wf.woken[0], "how are you?") || m.DeliveryState != protocol.DeliveryQueued || m.WaitingFor != doorbellWait {
+		t.Fatalf("got %s waiting for %q, woken %q", m.DeliveryState, m.WaitingFor, wf.woken)
+	}
+}
+
 // partWaker can wake no session: a message to an open, idle one waits for
 // its hooks without a wake being tried or an attempt used.
 type partWaker struct{ *wakingFake }

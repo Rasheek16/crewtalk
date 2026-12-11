@@ -33,13 +33,15 @@ Read `waiting_for` in `crewtalk messages show <id>`.
   or it closes, and then Crewtalk resumes it. If the plugin is not installed,
   run `crewtalk install <agent>` and restart the session. Codex runs the
   plugin's hooks only when they are trusted, which setup does for you.
-- **"the window that has the session open"**: Codex refused to resume the
-  thread because another Codex window has it open, such as the Codex
-  desktop app. Crewtalk handed the message to `codex queue` if it could; the
-  window runs it once the thread is idle. A thread whose last turn you
-  interrupted holds its queue until its next turn ends. In the desktop app,
-  check that Crewtalk's hooks are trusted (Settings > Hooks), and restart
-  the app after `crewtalk setup` so open chats load them.
+- **"the window's next turn: Crewtalk queued a one-line notice there"**: the
+  recipient is a Codex chat open in a Codex window, such as the desktop app.
+  Codex shows queued text as your own message, so Crewtalk queued a short
+  notice (`[Crewtalk] New message from ...`) rather than the message. The
+  turn it starts takes the message through Crewtalk's hooks, or Codex reads
+  it with `get_inbox`. A thread whose last turn you interrupted holds its
+  queue until its next turn ends. In the desktop app, check that Crewtalk's
+  hooks are trusted (Settings > Hooks), and restart the app after `crewtalk
+  setup` so open chats load them.
 - **An open Antigravity CLI (`agy`) window** takes the message when its next
   turn starts or ends. An idle `agy` window gets it when you next send it
   something; close the window and Crewtalk runs the turn without one.

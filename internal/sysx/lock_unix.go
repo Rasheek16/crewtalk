@@ -31,13 +31,14 @@ func TryLock(path string) (unlock func(), held bool, err error) {
 	}, false, nil
 }
 
-// Holders returns the processes that have a file open, from lsof; none when
-// lsof is not installed.
-func Holders(path string) []int {
+// Holders returns the processes that have a file open, from lsof. It never
+// opens or locks the file. err is set when lsof is not installed.
+func Holders(path string) ([]int, error) {
 	lsof, err := exec.LookPath("lsof")
 	if err != nil {
-		return nil
+		return nil, err
 	}
+	// lsof exits 1 when no process has the file open.
 	out, _ := exec.Command(lsof, "-t", "--", path).Output()
 	var pids []int
 	for _, f := range strings.Fields(string(out)) {
@@ -45,5 +46,5 @@ func Holders(path string) []int {
 			pids = append(pids, pid)
 		}
 	}
-	return pids
+	return pids, nil
 }

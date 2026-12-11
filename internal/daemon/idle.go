@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -183,6 +184,9 @@ func (d *Daemon) wakeOpen(ad adapter.Adapter, m protocol.Message, si protocol.Se
 	if d.store.CountEvents(m.ConversationID, "wake") >= cfg.Limits.MaxWakesPerConv {
 		return false
 	}
+	if db, ok := ad.(adapter.Doorbell); ok && db.RingsDoorbell() {
+		return d.ringDoorbell(w, m, si)
+	}
 	if ok, _ := d.store.UpdateMessageChanged(m.ID, store.Update{Delivery: ptr(protocol.DeliveryDelivering), IncAttempts: true, WaitingFor: ptr(""), IfUndelivered: true}); !ok {
 		return true // a hook took it meanwhile
 	}
@@ -203,4 +207,76 @@ func (d *Daemon) wakeOpen(ad adapter.Adapter, m protocol.Message, si protocol.Se
 	d.store.AddEvent(m.ID, "delivered", evidence)
 	d.notifyWaiters(m.To.UID())
 	return true
+}
+
+// doorbellWait is what a message waits for after its doorbell rang.
+const doorbellWait = "the window's next turn: Crewtalk queued a one-line notice there, and the session gets the message through its hooks or its Crewtalk inbox"
+
+// ringDoorbell wakes an open, idle window whose agent would show a queued
+// message as the person's own words (see adapter.Doorbell). It queues a
+// one-line notice there and leaves the message waiting: the turn the notice
+// starts takes it through the session's hooks, which add it as context, or
+// from its inbox. A notice rings once per message, and not again while one
+// already waits in that window for an earlier message, which the same turn
+// takes along.
+func (d *Daemon) ringDoorbell(w adapter.Waker, m protocol.Message, si protocol.SessionInfo) bool {
+	if d.rang(m.ID) {
+		return false // wait for the hooks or the inbox
+	}
+	d.bellMu.Lock()
+	if d.bells == nil {
+		d.bells = map[string]string{}
+	}
+	prev := d.bells[si.UID]
+	d.bellMu.Unlock()
+	if prev != "" && prev != m.ID {
+		if pm, ok, _ := d.store.GetMessage(prev); ok && pm.DeliveryState == protocol.DeliveryQueued {
+			d.store.AddEvent(m.ID, "doorbell", "the notice already queued in "+si.UID+" for "+prev+" covers it")
+			d.wait(m, doorbellWait, 30*time.Second)
+			return true
+		}
+	}
+	ctx, cancel := context.WithTimeout(d.ctx, 90*time.Second)
+	evidence, err := w.Wake(ctx, si.NativeID, doorbellText(m, d.titles(m)))
+	cancel()
+	if err != nil {
+		d.store.AddEvent(m.ID, "wake_failed", err.Error())
+		_ = d.store.UpdateMessage(m.ID, store.Update{LastError: ptr(wakeFailed + err.Error())})
+		return false
+	}
+	d.bellMu.Lock()
+	d.bells[si.UID] = m.ID
+	d.bellMu.Unlock()
+	d.store.AddEvent(m.ID, "wake", "queued a notice in the open, idle session "+si.UID)
+	d.store.AddEvent(m.ID, "doorbell", evidence)
+	d.wait(m, doorbellWait, 30*time.Second)
+	return true
+}
+
+// rang reports whether a doorbell notice already went out for a message.
+func (d *Daemon) rang(id string) bool {
+	evs, _ := d.store.Events(id)
+	for _, e := range evs {
+		if e.Kind == "doorbell" {
+			return true
+		}
+	}
+	return false
+}
+
+// doorbellText is the notice the person sees in their window: who wrote,
+// not what. The message itself reaches the session as context.
+func doorbellText(m protocol.Message, titles map[string]string) string {
+	if IsNotice(m) {
+		return "[Crewtalk] A notice about a message you sent arrived. If you cannot see it, read it with Crewtalk's get_inbox tool."
+	}
+	who := agentName(m.From.Provider)
+	if t := titles[m.From.UID()]; t != "" {
+		who += fmt.Sprintf(" (%q)", clip(t, 60))
+	}
+	what := "message"
+	if m.ParentID != "" {
+		what = "reply"
+	}
+	return fmt.Sprintf("[Crewtalk] New %s from %s. If you cannot see it, read it with Crewtalk's get_inbox tool.", what, who)
 }

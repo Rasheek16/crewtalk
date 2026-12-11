@@ -4,6 +4,23 @@ All notable changes are listed here. Versions follow [Semantic
 Versioning](https://semver.org/). Before 1.0, minor versions may change the
 protocol or configuration.
 
+## [0.1.3] - 2026-12-11
+
+### Fixed
+
+- A Crewtalk message no longer shows up in a Codex chat as a message the
+  person wrote. Codex shows anything handed to `codex queue` as the
+  person's own message, so Crewtalk no longer queues the message itself.
+  It queues a one-line notice instead, for example `[Crewtalk] New reply
+  from Claude Code ("ask codex how he is")`. The session gets the message
+  through Crewtalk's hooks, as context, or reads it from its Crewtalk inbox.
+  One notice covers every message that arrives before its turn starts.
+- Crewtalk sees that a Codex chat is open in another Codex window, such as
+  the desktop app, from the thread's lock file. Windows' Restart Manager, or
+  `lsof` elsewhere, reports which process has that file open; Crewtalk never
+  takes the lock itself. Crewtalk no longer tries to resume a chat that is
+  open elsewhere only to have Codex refuse.
+
 ## [0.1.2] - 2026-12-11
 
 ### Added

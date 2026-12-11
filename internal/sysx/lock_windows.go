@@ -61,23 +61,24 @@ type rmProcessInfo struct {
 
 // Holders returns the processes that have a file open, from Windows'
 // Restart Manager (what Windows uses to say which program is using a file).
-func Holders(path string) []int {
-	if procRmStartSession.Find() != nil {
-		return nil
+// It never opens or locks the file. err is set when Windows cannot tell.
+func Holders(path string) ([]int, error) {
+	if err := procRmStartSession.Find(); err != nil {
+		return nil, err
 	}
 	var session uint32
 	var key [33]uint16
 	if r, _, _ := procRmStartSession.Call(uintptr(unsafe.Pointer(&session)), 0, uintptr(unsafe.Pointer(&key[0]))); r != 0 {
-		return nil
+		return nil, windows.Errno(r)
 	}
 	defer procRmEndSession.Call(uintptr(session))
 	name, err := windows.UTF16PtrFromString(path)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	names := []*uint16{name}
 	if r, _, _ := procRmRegisterResouce.Call(uintptr(session), 1, uintptr(unsafe.Pointer(&names[0])), 0, 0, 0, 0); r != 0 {
-		return nil
+		return nil, windows.Errno(r)
 	}
 	infos := make([]rmProcessInfo, 4)
 	for range 3 {
@@ -91,12 +92,12 @@ func Holders(path string) []int {
 			for _, in := range infos[:n] {
 				pids = append(pids, int(in.Process.PID))
 			}
-			return pids
+			return pids, nil
 		case uintptr(windows.ERROR_MORE_DATA):
 			infos = make([]rmProcessInfo, needed+2)
 		default:
-			return nil
+			return nil, windows.Errno(r)
 		}
 	}
-	return nil
+	return nil, errors.New("the list of processes kept changing")
 }

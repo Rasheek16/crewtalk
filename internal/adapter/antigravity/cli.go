@@ -85,7 +85,8 @@ func cliOpen(id string) (open bool, pid int) {
 	if !sysx.Locked(p) {
 		return false, 0
 	}
-	for _, h := range sysx.Holders(p) {
+	pids, _ := sysx.Holders(p)
+	for _, h := range pids {
 		if sysx.Alive(h) {
 			return true, h
 		}

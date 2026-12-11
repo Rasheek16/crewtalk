@@ -31,12 +31,15 @@ func TestLockedAndHolders(t *testing.T) {
 	if _, held, _ := TryLock(p); !held {
 		t.Fatal("a second lock was granted")
 	}
-	h := Holders(p)
-	if runtime.GOOS == "windows" && !slices.Contains(h, os.Getpid()) {
-		t.Fatalf("holders %v do not include this process %d", h, os.Getpid())
+	h, err := Holders(p)
+	if (runtime.GOOS == "windows" || err == nil) && !slices.Contains(h, os.Getpid()) {
+		t.Fatalf("holders %v (%v) do not include this process %d", h, err, os.Getpid())
 	}
 	unlock()
 	if Locked(p) {
 		t.Fatal("a released lock is still held")
+	}
+	if h, err := Holders(p); err == nil && len(h) != 0 {
+		t.Fatalf("holders after the file was closed: %v", h)
 	}
 }

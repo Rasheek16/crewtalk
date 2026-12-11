@@ -717,7 +717,29 @@ func (a *Adapter) LiveState(ctx context.Context, nativeID string) (protocol.Sess
 		}
 		return protocol.SessionUnknown, "thread/read failed", 0, err
 	}
+	if heldOpen(nativeID) {
+		// Idle or busy, Codex does not say; the core overlays what the
+		// hooks report, if they run in that window.
+		return protocol.SessionIdle, "open in a Codex window (it holds the thread)", 0, nil
+	}
 	return protocol.SessionDormant, "not loaded by any app-server visible to Crewtalk", 0, nil
+}
+
+// heldOpen reports whether a Codex process has the thread loaded: it keeps
+// thread-writer-locks/<id>.lock open while it does (the desktop app until it
+// quits). Crewtalk only asks the system which processes have the file open;
+// it never takes the lock, which would stop Codex from opening the thread.
+func heldOpen(nativeID string) bool {
+	pids, err := sysx.Holders(filepath.Join(Home(), "thread-writer-locks", nativeID+".lock"))
+	if err != nil {
+		return false
+	}
+	for _, p := range pids {
+		if sysx.Alive(p) {
+			return true
+		}
+	}
+	return false
 }
 
 // ValidateNew implements adapter.Adapter.
@@ -1054,6 +1076,11 @@ func Home() string {
 // command-line limit (32,767 characters). Longer messages wait for the
 // session's hooks instead.
 const maxQueueBytes = 24 * 1024
+
+// RingsDoorbell implements adapter.Doorbell: Codex shows a queued message
+// as the person's own, so Crewtalk queues a one-line notice and the session
+// gets the message through its hooks or its inbox.
+func (a *Adapter) RingsDoorbell() bool { return true }
 
 // Wake implements adapter.Waker. `codex queue` adds the prompt to the
 // thread's own queue, which the Codex window that has the thread open runs

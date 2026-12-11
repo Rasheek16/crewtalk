@@ -160,6 +160,14 @@ type Waker interface {
 	Wake(ctx context.Context, nativeID, prompt string) (evidence string, err error)
 }
 
+// Doorbell is implemented by a Waker whose wake-up text the agent shows to
+// the person as their own message (`codex queue`). The daemon then wakes the
+// window with a one-line notice instead of the message, and the session gets
+// the message itself through its hooks, as context, or from its inbox.
+type Doorbell interface {
+	RingsDoorbell() bool
+}
+
 // PartialWaker is a Waker that can wake only some of its sessions: the
 // Antigravity app's conversations, not the Antigravity CLI's. For the
 // others the daemon does not try, and the message waits for the hooks.

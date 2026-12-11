@@ -213,11 +213,13 @@ the terminal. A closed session is resumed without a window.
   loads plugins from your Claude account. Adding the marketplace
   `Rasheek16/crewtalk` there (Customize > Plugins) is not tested.
 - **Codex desktop app.** It shares `~/.codex` with the Codex CLI, so it has
-  the plugin and the hooks setup trusted. A chat the app has open gets a
-  message through `codex queue` once it is idle, as the app checks about
-  every ten seconds, or through its hooks while it works. Restart the app
-  after setup so chats it already has open load the hooks; Settings > Hooks
-  lists them.
+  the plugin and the hooks setup trusted. While it works, a chat the app has
+  open gets a message through its hooks. Once it is idle, Crewtalk wakes it
+  through `codex queue`: Codex shows a one-line notice from Crewtalk there
+  as if you had typed it, and the message itself reaches Codex as context
+  or from its inbox. The app checks its queue about every ten seconds.
+  Restart the app after setup so chats it already has open load the hooks;
+  Settings > Hooks lists them.
 - **Antigravity.** The desktop app and the CLI (`agy`) share the plugin. A
   conversation gets messages in the one it was started in. An idle `agy`
   window takes a message when you next send it something.
