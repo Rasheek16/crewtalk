@@ -49,7 +49,7 @@ func AgentExe(agent string) (string, error) {
 	case "hermes":
 		return hermes.Executable()
 	case "antigravity":
-		return antigravity.Executable()
+		return antigravity.AnyExecutable()
 	}
 	return "", fmt.Errorf("unknown agent %q", agent)
 }
@@ -72,6 +72,7 @@ var (
 	isOnDisk     = filesPresent
 	installAgent = Install
 	trustHooks   = codex.TrustPluginHooks
+	codexTrust   = codexTrustState
 )
 
 // retryAfter is how long Ensure waits before trying a failed agent again.
@@ -87,6 +88,9 @@ type agentRecord struct {
 	RemovedIn string    `json:"removed_in,omitempty"`
 	Failed    string    `json:"failed,omitempty"`
 	At        time.Time `json:"at"`
+	// TrustStamp is Codex's config.toml as it was after Crewtalk last
+	// trusted its hooks there (see codexTrustState).
+	TrustStamp string `json:"trust_stamp,omitempty"`
 }
 
 type record struct {
@@ -211,6 +215,8 @@ func EnsureAgents(ctx context.Context, exe string, force bool, agents []string) 
 			}
 		case updated:
 			trust, o.Action, o.Why = a == "codex", "checked", "the agent was updated"
+		case a == "codex" && codexTrustGone(prev.TrustStamp):
+			trust, o.Action, o.Why = true, "checked", "Crewtalk's hooks were no longer trusted in Codex"
 		default:
 			o.Action = "unchanged"
 		}
@@ -238,6 +244,9 @@ func EnsureAgents(ctx context.Context, exe string, force bool, agents []string) 
 		switch o.Action {
 		case "installed", "refreshed", "repaired", "checked", "failed":
 			r := agentRecord{Exe: ax, Stamp: st, Plugin: digest, At: now}
+			if a == "codex" {
+				_, r.TrustStamp = codexTrust()
+			}
 			if o.Action == "failed" {
 				r.Failed = o.Err
 			}
@@ -350,4 +359,27 @@ func removedWhy(where string) string {
 		return "removed with `crewtalk uninstall`; run `crewtalk setup` to add it again"
 	}
 	return "the plugin was removed or turned off in the agent; run `crewtalk setup` to add it again"
+}
+
+// codexTrustGone reports whether Codex's config.toml lost the trust records
+// of Crewtalk's hooks since Crewtalk last trusted them. Something other than
+// Crewtalk can rewrite that file (Codex's own apps do); without the records,
+// Codex does not run the hooks, and a window looks closed to Crewtalk. The
+// check only reads the file; trusting again runs when the file changed since
+// the last attempt, so a hook Codex will not list is not retried in a loop.
+func codexTrustGone(last string) bool {
+	missing, st := codexTrust()
+	return missing && st != last
+}
+
+// codexTrustState reads Codex's config.toml: whether a trust record is
+// missing for any of Crewtalk's hooks, and the file's stamp.
+func codexTrustState() (missing bool, fileStamp string) {
+	p := CodexConfigPath()
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return false, ""
+	}
+	_, n := withoutHookTrust(string(b), codex.PluginID)
+	return n < len(plugin.Events), stamp(p)
 }

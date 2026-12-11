@@ -10,8 +10,12 @@
 // message, a running one takes it before its next model call. Histories come
 // from the transcripts in ~/.gemini/antigravity/brain/<id>.
 //
-// Conversations live inside the app, so they take messages only while it
-// runs; while it is closed, messages wait for it.
+// Conversations started in the app live inside it, so they take messages
+// only while it runs; while it is closed, messages wait for it. Conversations
+// started in the Antigravity CLI (agy) live in its own folder and are resumed
+// with agy itself (cli.go): a message reaches an agy window that has the
+// conversation open through Crewtalk's hooks, and a closed one runs the turn
+// with `agy --print`.
 package antigravity
 
 import (
@@ -104,11 +108,18 @@ func (a *Adapter) Detect(ctx context.Context, cfg config.Config) adapter.Report 
 			"A message to an idle conversation starts a turn with it; a message to a running one joins it before its next model call. Antigravity shows a message from another agent as a system message.",
 			"New conversations Crewtalk starts are not in an Antigravity project, so they have no folder; Antigravity asks before they run commands or edit files, as usual.",
 			"Conversations reply with the Crewtalk plugin's tools; `crewtalk install antigravity` allows the plugin's reply and read-only tools in Antigravity's permissions, so a conversation can answer without a prompt.",
+			"Conversations started in the Antigravity CLI (agy) stay in it: a window that has one open takes a message when its turn starts or ends (an idle window, when its person next sends a message), and a closed one runs the turn with `agy --print`, without a window. A new conversation starts in agy when the app is not running.",
 		},
 	}
 	exe, err := Executable()
 	if err == nil {
 		r.Installed, r.Command = true, exe
+	}
+	if cli, err := cliExe(); err == nil {
+		r.Installed = true
+		if r.Command == "" {
+			r.Command = cli
+		}
 	}
 	if s, err := findServer(); err == nil {
 		r.Installed = true
@@ -195,6 +206,11 @@ func (a *Adapter) ListSessions(ctx context.Context, f adapter.ListFilter) ([]pro
 	} else {
 		out = offlineSessions(limit)
 	}
+	out = append(out, cliSessions(limit)...)
+	sort.SliceStable(out, func(i, j int) bool { return after(out[i].LastActivity, out[j].LastActivity) })
+	if len(out) > limit {
+		out = out[:limit]
+	}
 	if q := strings.ToLower(f.Query); q != "" {
 		keep := out[:0]
 		for _, si := range out {
@@ -207,32 +223,18 @@ func (a *Adapter) ListSessions(ctx context.Context, f adapter.ListFilter) ([]pro
 	return out, nil
 }
 
-// offlineSessions lists conversations from their transcripts, most recent
-// first, for when the app is closed.
+// offlineSessions lists the app's conversations from their transcripts, most
+// recent first, for when the app is closed.
 func offlineSessions(limit int) []protocol.SessionInfo {
-	dirs, _ := os.ReadDir(filepath.Join(Home(), "brain"))
-	type found struct {
-		id  string
-		mod time.Time
+	return sessionsIn(Home(), limit, "Antigravity is not running")
+}
+
+// after orders sessions most recent first; one with no time goes last.
+func after(a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a != nil
 	}
-	var all []found
-	for _, d := range dirs {
-		if !d.IsDir() || protocol.ValidateNativeID(d.Name()) != nil {
-			continue
-		}
-		if p, err := transcriptPath(d.Name()); err == nil {
-			all = append(all, found{d.Name(), modTime(p)})
-		}
-	}
-	sort.Slice(all, func(i, j int) bool { return all[i].mod.After(all[j].mod) })
-	if len(all) > limit {
-		all = all[:limit]
-	}
-	out := make([]protocol.SessionInfo, 0, len(all))
-	for _, fd := range all {
-		out = append(out, offlineInfo(fd.id, fd.mod))
-	}
-	return out
+	return a.After(*b)
 }
 
 func offlineInfo(id string, mod time.Time) protocol.SessionInfo {
@@ -255,6 +257,15 @@ func offlineInfo(id string, mod time.Time) protocol.SessionInfo {
 func (a *Adapter) GetSession(ctx context.Context, nativeID string) (protocol.SessionInfo, error) {
 	if err := protocol.ValidateNativeID(nativeID); err != nil {
 		return protocol.SessionInfo{}, err
+	}
+	if IsCLI(nativeID) {
+		p, err := transcriptIn(CLIHome(), nativeID)
+		if err != nil {
+			return protocol.SessionInfo{}, adapter.ErrNotFound
+		}
+		si := offlineInfo(nativeID, modTime(p))
+		si.StateSource = cliClosed
+		return si, nil
 	}
 	if s, err := findServer(); err == nil {
 		c, err := s.get(ctx, nativeID)
@@ -309,9 +320,17 @@ func (a *Adapter) LiveState(ctx context.Context, nativeID string) (protocol.Sess
 	if driving {
 		return protocol.SessionRunning, "turn driven by Crewtalk", 0, nil
 	}
+	if IsCLI(nativeID) {
+		// An agy window that has it open may be idle or running a turn;
+		// either way it takes a message at its next hook point.
+		if open, pid := cliOpen(nativeID); open {
+			return protocol.SessionIdle, cliOpenSource, pid, nil
+		}
+		return protocol.SessionDormant, cliClosed, 0, nil
+	}
 	s, err := findServer()
 	if err != nil {
-		if _, err := transcriptPath(nativeID); err != nil {
+		if _, err := transcriptIn(Home(), nativeID); err != nil {
 			return protocol.SessionDeleted, "no Antigravity transcript", 0, nil
 		}
 		return protocol.SessionDormant, "Antigravity is not running", 0, nil
@@ -330,13 +349,25 @@ func (a *Adapter) LiveState(ctx context.Context, nativeID string) (protocol.Sess
 	return st, "Antigravity: " + c.State.RunState, s.PID, nil
 }
 
-// Available reports whether the app is running: its conversations take
-// messages only then.
-func (a *Adapter) Available(ctx context.Context) (bool, string) {
-	if _, err := findServer(); err != nil {
-		return false, "Antigravity to start (it is not running; its conversations take messages only while it runs)"
+// Available reports whether a conversation can take a message now: one of
+// the app's while the app runs, one of the CLI's while agy is installed. A
+// new conversation starts in the app when it runs, else in agy.
+func (a *Adapter) Available(ctx context.Context, nativeID string) (bool, string) {
+	if nativeID != "" && IsCLI(nativeID) {
+		if _, err := cliExe(); err != nil {
+			return false, "the Antigravity CLI (agy), which this conversation was started in, to be installed again"
+		}
+		return true, ""
 	}
-	return true, ""
+	if _, err := findServer(); err == nil {
+		return true, ""
+	}
+	if nativeID == "" {
+		if _, err := cliExe(); err == nil {
+			return true, ""
+		}
+	}
+	return false, "Antigravity to start (it is not running; its conversations take messages only while it runs)"
 }
 
 var modelRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$`)
@@ -377,7 +408,15 @@ var markerRe = regexp.MustCompile(`<crewtalk-message id="(msg_[0-9a-f]+)"`)
 // message, or sends the message to an existing one, and waits until the
 // conversation is idle again.
 func (a *Adapter) RunTurn(ctx context.Context, req adapter.TurnRequest, obs adapter.TurnObserver) adapter.TurnResult {
+	if req.NativeID != "" && IsCLI(req.NativeID) {
+		return a.runCLI(ctx, req, obs)
+	}
 	s, err := findServer()
+	if err != nil && req.NativeID == "" {
+		if _, cerr := cliExe(); cerr == nil {
+			return a.runCLI(ctx, req, obs)
+		}
+	}
 	if err != nil {
 		return adapter.TurnResult{NativeID: req.NativeID, Err: err}
 	}
@@ -471,10 +510,20 @@ func (a *Adapter) setActive(id string, on bool) {
 	}
 }
 
+// CanWake implements adapter.PartialWaker: only the app's conversations can
+// be woken from outside.
+func (a *Adapter) CanWake(nativeID string) bool { return !IsCLI(nativeID) }
+
 // Wake implements adapter.Waker: it hands the message to the conversation
 // with `agentapi send-message`, which starts a turn when the conversation is
 // idle.
 func (a *Adapter) Wake(ctx context.Context, nativeID, prompt string) (string, error) {
+	if IsCLI(nativeID) {
+		// agy has no way to hand an idle window a message from outside: it
+		// takes it when its person next sends one, or Crewtalk runs the turn
+		// once the window closes.
+		return "", errors.New("an Antigravity CLI window takes a message only at its next turn")
+	}
 	s, err := findServer()
 	if err != nil {
 		return "", err

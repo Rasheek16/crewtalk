@@ -25,12 +25,23 @@ type step struct {
 }
 
 // transcriptPath is where Antigravity keeps a conversation's transcript
-// (the hooks' transcriptPath); transcript.jsonl is the older name.
+// (the hooks' transcriptPath): in the app's folder, or the CLI's for a
+// conversation started in agy.
 func transcriptPath(id string) (string, error) {
+	p, err := transcriptIn(Home(), id)
+	if err == nil {
+		return p, nil
+	}
+	return transcriptIn(CLIHome(), id)
+}
+
+// transcriptIn finds a conversation's transcript under one front end's
+// folder; transcript.jsonl is the older name.
+func transcriptIn(home, id string) (string, error) {
 	if err := protocol.ValidateNativeID(id); err != nil {
 		return "", err
 	}
-	dir := filepath.Join(Home(), "brain", id, ".system_generated", "logs")
+	dir := filepath.Join(home, "brain", id, ".system_generated", "logs")
 	for _, name := range []string{"transcript_full.jsonl", "transcript.jsonl"} {
 		p := filepath.Join(dir, name)
 		if _, err := os.Stat(p); err == nil {

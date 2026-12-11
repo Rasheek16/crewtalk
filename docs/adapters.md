@@ -37,8 +37,8 @@ Three optional interfaces add to that:
 | Interface | When to implement it |
 |---|---|
 | `adapter.Steerer` | The adapter can inject a message into a turn it is running itself. |
-| `adapter.Waker` | The agent can start a turn in a session a person has open and idle, such as `codex queue` or Antigravity's `agentapi send-message`. The daemon uses it only when the session's hooks report it open and idle. |
-| `adapter.Availability` | The agent's sessions take messages only while an app runs, as Antigravity's do. While `Available` reports false, the daemon keeps messages waiting, without using up attempts, and says what they wait for. |
+| `adapter.Waker` | The agent can start a turn in a session a person has open and idle, such as `codex queue` or Antigravity's `agentapi send-message`. The daemon uses it when the session's hooks report it open and idle, and when `RunTurn` fails with `adapter.ErrOpenElsewhere` (another of the agent's windows has the session open). |
+| `adapter.Availability` | Some of the agent's sessions take messages only while an app runs, as the Antigravity app's conversations do. While `Available(ctx, nativeID)` reports false for a destination (an empty id means a new session), the daemon keeps the message waiting, without using up attempts, and says what it waits for. |
 
 ## Rules
 

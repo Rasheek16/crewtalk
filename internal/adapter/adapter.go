@@ -160,16 +160,31 @@ type Waker interface {
 	Wake(ctx context.Context, nativeID, prompt string) (evidence string, err error)
 }
 
+// PartialWaker is a Waker that can wake only some of its sessions: the
+// Antigravity app's conversations, not the Antigravity CLI's. For the
+// others the daemon does not try, and the message waits for the hooks.
+type PartialWaker interface {
+	CanWake(nativeID string) bool
+}
+
 // Availability is implemented by adapters whose sessions take messages only
-// while the agent's app is running (Antigravity keeps every conversation
-// inside its app). While it is not, Crewtalk keeps the message waiting
-// instead of starting a turn; why says what it waits for.
+// while the agent's app is running (Antigravity keeps the conversations it
+// started inside its app). While it is not, Crewtalk keeps the message
+// waiting instead of starting a turn; why says what it waits for. nativeID
+// is the destination session, empty for a new one: one front end of an agent
+// can be closed while another is not.
 type Availability interface {
-	Available(ctx context.Context) (ok bool, why string)
+	Available(ctx context.Context, nativeID string) (ok bool, why string)
 }
 
 // ErrNotFound is returned when a session does not exist.
 var ErrNotFound = errors.New("session not found")
+
+// ErrOpenElsewhere is what RunTurn returns when the agent refuses to resume
+// a session because another of its processes has it open: a window Crewtalk
+// did not know was open, such as one whose hooks do not run. The message
+// then goes to that window (see Waker) instead of a turn of Crewtalk's own.
+var ErrOpenElsewhere = errors.New("the session is open in another window of the agent")
 
 // Registry holds the configured adapters.
 type Registry struct {

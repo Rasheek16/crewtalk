@@ -196,8 +196,8 @@ func (a ancestor) Provider() string { return a.provider }
 // PID is the ancestor's process id.
 func (a ancestor) PID() int { return a.pid }
 
-// AgentAncestor finds the nearest agent process (Claude Code, Codex, Hermes
-// or Antigravity's language server) above this one.
+// AgentAncestor finds the nearest agent process (Claude Code, Codex, Hermes,
+// Antigravity's language server or the Antigravity CLI) above this one.
 func AgentAncestor() (ancestor, bool) {
 	anc := sysx.Ancestors(os.Getpid(), 12)
 	for _, a := range anc {
@@ -206,6 +206,9 @@ func AgentAncestor() (ancestor, bool) {
 			return ancestor{base, a.PID, a.Name}, true
 		case "language_server":
 			// Antigravity's language server runs its hooks and MCP servers.
+			return ancestor{"antigravity", a.PID, a.Name}, true
+		case "agy":
+			// The Antigravity CLI runs its own, one process per window.
 			return ancestor{"antigravity", a.PID, a.Name}, true
 		}
 	}

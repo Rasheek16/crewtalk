@@ -894,6 +894,11 @@ func (a *Adapter) RunTurn(ctx context.Context, req adapter.TurnRequest, obs adap
 		params["sandbox"] = sandbox
 		if _, err := c.call(tctx, "thread/resume", params); err != nil {
 			res.Err = fmt.Errorf("thread/resume: %w", err)
+			if strings.Contains(err.Error(), "active writer") {
+				// Another Codex process (the desktop app, or a terminal)
+				// has the thread open.
+				res.Err = fmt.Errorf("thread/resume: %w: %v", adapter.ErrOpenElsewhere, err)
+			}
 			return res
 		}
 	}

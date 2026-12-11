@@ -114,8 +114,11 @@ func TestAntigravityOutput(t *testing.T) {
 	if string(b) != `{"injectSteps":[{"systemMessage":{"systemMessage":"msg"}}]}` {
 		t.Fatalf("got %s", b)
 	}
-	if OutputFor("antigravity", "Stop", "msg") != nil {
-		t.Fatal("Stop must not inject: Crewtalk wakes the idle conversation instead")
+	// Only an agy window picks a message up at Stop (the app's conversations
+	// are woken with agentapi instead): the agent goes on with it.
+	b, _ = json.Marshal(OutputFor("antigravity", "Stop", "msg"))
+	if string(b) != `{"decision":"continue","reason":"msg"}` {
+		t.Fatalf("Stop got %s", b)
 	}
 	// Antigravity parses hook output strictly: a hook with nothing to add
 	// answers {} (here: no session in the payload).

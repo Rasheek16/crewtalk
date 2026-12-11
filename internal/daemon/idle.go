@@ -170,6 +170,9 @@ func (d *Daemon) wakeOpen(ad adapter.Adapter, m protocol.Message, si protocol.Se
 	if !ok {
 		return false
 	}
+	if pw, ok := ad.(adapter.PartialWaker); ok && !pw.CanWake(si.NativeID) {
+		return false
+	}
 	cfg := d.config()
 	if !cfg.AutoWake || m.Delivery.Mode == "queue" || (m.Delivery.Wake != nil && !*m.Delivery.Wake) {
 		return false

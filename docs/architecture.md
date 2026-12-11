@@ -142,4 +142,5 @@ state, validate new-session options, run one turn, find a marker in history)
 and makes every routing decision itself. The diagram above shows the three
 command-line agents; the Antigravity adapter talks instead to the running
 Antigravity app, through its local conversation service on `127.0.0.1` and
-its own `agentapi send-message` command. See [adapters.md](adapters.md).
+its own `agentapi send-message` command, and runs `agy --print` for the
+conversations of the Antigravity CLI. See [adapters.md](adapters.md).

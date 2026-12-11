@@ -76,10 +76,15 @@ labels here, and they change only when a live test changes them.
    "Stop hook feedback". Older versions get messages at the session's next
    hook (see 4).
 9. Crewtalk hands the message to `codex queue`, and the Codex window that has
-   the session open runs it as its next turn. Crewtalk does this only when the
-   plugin's hooks (trusted by setup) report the window open and idle;
-   if `codex queue` fails, the message waits for the hooks. Verified with
-   Codex CLI 0.153.3.
+   the session open runs it as its next turn. Crewtalk does this when the
+   plugin's hooks (trusted by setup) report the window open and idle, and
+   when Codex refuses to resume the thread because another of its processes
+   has it open ("already has an active writer"), as the Codex desktop app
+   does for a chat it has loaded. That app checks the queue about every ten
+   seconds and runs a queued message when the thread is idle; a thread whose
+   last turn was interrupted holds its queue until its next turn ends. If
+   `codex queue` fails, the message waits for the hooks. Verified with Codex
+   CLI 0.153.3; the desktop app path is not yet verified live.
 10. Antigravity runs every conversation inside its desktop app, in one
     language server. While the app runs, Crewtalk lists conversations and
     reads their run state (idle, running) through the app's local
@@ -105,7 +110,24 @@ labels here, and they change only when a live test changes them.
     it to the model as a system message. Verified with Antigravity 2.39.0.
 15. Antigravity names the calling conversation in every tool call it sends to
     the plugin's tool server (`antigravity.google/conversation_id`); the model
-    cannot set it.
+    cannot set it. The Antigravity CLI does the same (verified with `agy`
+    1.5.29).
+16. The Antigravity CLI (`agy`) keeps its conversations in
+    `~/.gemini/antigravity-cli`, apart from the app's, and loads the same
+    plugins and hooks. Crewtalk lists and reads them with the app's, and
+    delivers to each where it lives:
+    - An `agy` window holds the conversation's lock
+      (`presence/<id>.lock`) while it has it open. Crewtalk then delivers
+      through the hooks, when a turn starts or ends, and never runs a second
+      `agy` on that conversation. An idle window takes the message when its
+      person next sends one: `agy` has no way to hand an idle window a message
+      from outside.
+    - With no window open, Crewtalk runs the turn with `agy --conversation
+      <id> --print`, whether or not the app runs.
+    - A new conversation starts in the app when it runs, otherwise in `agy`.
+    Verified with `agy` 1.5.29: the lock and its process, a `--print` turn on
+    an existing conversation, and the conversation's identity in tool calls.
+    Delivery end to end through Crewtalk is not yet verified live.
 
 ## What each agent needs
 
@@ -152,4 +174,7 @@ Turns Crewtalk starts in Antigravity keep the app's own approvals: anything
 that needs approval waits for a person in the app, and Crewtalk's turn
 timeout applies. Crewtalk finds Antigravity as the installed app
 (`%LOCALAPPDATA%\Programs\antigravity` on
-Windows, `/Applications/Antigravity.app` on macOS).
+Windows, `/Applications/Antigravity.app` on macOS) or as the Antigravity CLI,
+`agy` (on `PATH`, `%LOCALAPPDATA%\agy\bin` on Windows, `~/.local/bin`
+elsewhere). The CLI needs no running app: Crewtalk runs `agy --print` for its
+conversations.

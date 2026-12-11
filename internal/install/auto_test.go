@@ -18,20 +18,26 @@ type fakeAgents struct {
 	trusts    int
 	failNext  map[string]bool
 	trustedBy string
+	// Codex's config.toml: whether Crewtalk's hook trust is missing there,
+	// and the file's stamp.
+	trustMissing bool
+	configStamp  string
 }
 
 func newFake(t *testing.T) *fakeAgents {
 	t.Helper()
 	t.Setenv("CREWTALK_HOME", t.TempDir())
 	f := &fakeAgents{exe: map[string]string{}, on: map[string]bool{}, onDisk: map[string]bool{}, installs: map[string]int{}, failNext: map[string]bool{}}
-	saved := []any{findAgent, isInstalled, isOnDisk, installAgent, trustHooks}
+	saved := []any{findAgent, isInstalled, isOnDisk, installAgent, trustHooks, codexTrust}
 	t.Cleanup(func() {
 		findAgent = saved[0].(func(string) (string, error))
 		isInstalled = saved[1].(func(string) bool)
 		isOnDisk = saved[2].(func(string) bool)
 		installAgent = saved[3].(func(context.Context, string, string) []Step)
 		trustHooks = saved[4].(func(context.Context, string) (int, error))
+		codexTrust = saved[5].(func() (bool, string))
 	})
+	codexTrust = func() (bool, string) { return f.trustMissing, f.configStamp }
 	findAgent = func(a string) (string, error) {
 		if f.exe[a] == "" {
 			return "", errors.New("not found")
@@ -234,5 +240,31 @@ func TestOrigin(t *testing.T) {
 		if got := Origin(exe); got != want {
 			t.Errorf("Origin(%s) = %q, want %q", exe, got, want)
 		}
+	}
+}
+
+// Something rewrote Codex's settings without Crewtalk's hook trust: the next
+// check trusts the hooks again, once per change of the file.
+func TestEnsureRestoresCodexHookTrustThatWentMissing(t *testing.T) {
+	f := newFake(t)
+	exe := `C:\Crewtalk\crewtalk.exe`
+	f.program(t, "codex")
+	f.configStamp = "after setup"
+	ensure(t, exe, true)
+	if got := ensure(t, exe, false); got["codex"] != "unchanged" || f.trusts != 1 {
+		t.Fatalf("trust present: %v, trusts %d", got, f.trusts)
+	}
+	f.trustMissing, f.configStamp = true, "rewritten by another program"
+	if got := ensure(t, exe, false); got["codex"] != "checked" || f.trusts != 2 {
+		t.Fatalf("trust gone: %v, trusts %d", got, f.trusts)
+	}
+	// Trusting did not bring the records back and the file did not change
+	// since: no new attempt on every check.
+	if got := ensure(t, exe, false); got["codex"] != "unchanged" || f.trusts != 2 {
+		t.Fatalf("retried without a change: %v, trusts %d", got, f.trusts)
+	}
+	f.configStamp = "rewritten again"
+	if got := ensure(t, exe, false); got["codex"] != "checked" || f.trusts != 3 {
+		t.Fatalf("file changed again: %v, trusts %d", got, f.trusts)
 	}
 }

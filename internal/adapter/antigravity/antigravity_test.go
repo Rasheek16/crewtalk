@@ -76,7 +76,12 @@ func writeHub(t *testing.T, home, port string, pid int) {
 
 func writeTranscript(t *testing.T, id string, lines ...string) {
 	t.Helper()
-	dir := filepath.Join(Home(), "brain", id, ".system_generated", "logs")
+	writeTranscriptIn(t, Home(), id, lines...)
+}
+
+func writeTranscriptIn(t *testing.T, home, id string, lines ...string) {
+	t.Helper()
+	dir := filepath.Join(home, "brain", id, ".system_generated", "logs")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +103,7 @@ func TestLiveStateFollowsTheApp(t *testing.T) {
 	if st, _, _, _ := a.LiveState(ctx, "00000000-0000-4000-8000-000000000000"); st != protocol.SessionDeleted {
 		t.Fatalf("missing conversation: got %s", st)
 	}
-	if ok, _ := a.Available(ctx); !ok {
+	if ok, _ := a.Available(ctx, idA); !ok {
 		t.Fatal("not available with the app running")
 	}
 	list, err := a.ListSessions(ctx, adapter.ListFilter{})
@@ -115,7 +120,7 @@ func TestClosedAppMeansDormantAndWaiting(t *testing.T) {
 	writeTranscript(t, idA, `{"step_index":0,"type":"USER_INPUT","created_at":"2026-12-10T13:31:45Z","content":"<USER_REQUEST>\nfix the build\n</USER_REQUEST>\n<ADDITIONAL_METADATA>x</ADDITIONAL_METADATA>"}`)
 	a := New()
 	ctx := context.Background()
-	if ok, why := a.Available(ctx); ok || !strings.Contains(why, "not running") {
+	if ok, why := a.Available(ctx, idA); ok || !strings.Contains(why, "not running") {
 		t.Fatalf("available with the app closed: %v %q", ok, why)
 	}
 	if st, _, pid, _ := a.LiveState(ctx, idA); st != protocol.SessionDormant || pid != 0 {

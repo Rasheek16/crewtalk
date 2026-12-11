@@ -33,9 +33,20 @@ Read `waiting_for` in `crewtalk messages show <id>`.
   or it closes, and then Crewtalk resumes it. If the plugin is not installed,
   run `crewtalk install <agent>` and restart the session. Codex runs the
   plugin's hooks only when they are trusted, which setup does for you.
-- **"Antigravity to start"**: the recipient is an Antigravity conversation and
-  the Antigravity app is not running. The message goes out once it runs.
-  `crewtalk doctor` shows Antigravity as "not running now" then.
+- **"the window that has the session open"**: Codex refused to resume the
+  thread because another Codex window has it open, such as the Codex
+  desktop app. Crewtalk handed the message to `codex queue` if it could; the
+  window runs it once the thread is idle. A thread whose last turn you
+  interrupted holds its queue until its next turn ends. In the desktop app,
+  check that Crewtalk's hooks are trusted (Settings > Hooks), and restart
+  the app after `crewtalk setup` so open chats load them.
+- **An open Antigravity CLI (`agy`) window** takes the message when its next
+  turn starts or ends. An idle `agy` window gets it when you next send it
+  something; close the window and Crewtalk runs the turn without one.
+- **"Antigravity to start"**: the recipient is a conversation of the
+  Antigravity desktop app, and the app is not running. The message goes out
+  once it runs. `crewtalk doctor` shows Antigravity as "not running now"
+  then. Conversations started in `agy` do not wait for the app.
 - **A busy Antigravity conversation** gets the message before its next model
   call. If it is waiting for you to allow a step in the app, the message
   waits too.

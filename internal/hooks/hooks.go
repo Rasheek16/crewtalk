@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Rasheek16/crewtalk/internal/adapter/antigravity"
 	"github.com/Rasheek16/crewtalk/internal/adapter/claude"
 	"github.com/Rasheek16/crewtalk/internal/client"
 	"github.com/Rasheek16/crewtalk/internal/config"
@@ -125,9 +126,11 @@ func Run(provider, event string, stdin io.Reader, stdout io.Writer) {
 		ev.NoPickup = true
 	}
 	if event == "Stop" && provider == "antigravity" {
-		// Crewtalk hands a message that arrives as the turn ends to the idle
-		// conversation with agentapi send-message, as a turn of its own.
-		ev.NoPickup = true
+		// In the app, Crewtalk hands a message that arrives as the turn ends
+		// to the idle conversation with agentapi send-message, as a turn of
+		// its own. Nothing reaches an idle agy window from outside, so there
+		// the end of the turn takes it.
+		ev.NoPickup = !antigravity.IsCLI(in.SessionID)
 	}
 	if a, ok := client.AgentAncestor(); ok && a.Provider() == provider {
 		ev.AgentPID = a.PID()
@@ -310,6 +313,9 @@ func OutputFor(provider, event, text string) map[string]any {
 		switch event {
 		case "SessionStart", "UserPromptSubmit", "PostToolUse":
 			return map[string]any{"injectSteps": []any{map[string]any{"systemMessage": map[string]any{"systemMessage": text}}}}
+		case "Stop":
+			// The agent goes on with the message as a system message.
+			return map[string]any{"decision": "continue", "reason": text}
 		}
 		return nil
 	}

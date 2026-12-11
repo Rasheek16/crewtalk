@@ -312,7 +312,7 @@ func (d *Daemon) deliver(m protocol.Message) {
 		return
 	}
 	if m.To.IsNew() {
-		if d.unavailable(ad, m) {
+		if d.unavailable(ad, m, "") {
 			return
 		}
 		d.runTurn(ad, m, nil)
@@ -371,7 +371,7 @@ func (d *Daemon) deliver(m protocol.Message) {
 			d.fail(m, protocol.Errorf(protocol.CodeLimitExceeded, "wake-up budget for this conversation (%d) is used up", cfg.Limits.MaxWakesPerConv))
 			return
 		}
-		if d.unavailable(ad, m) {
+		if d.unavailable(ad, m, si.NativeID) {
 			return
 		}
 		d.runTurn(ad, m, &si)
@@ -380,13 +380,13 @@ func (d *Daemon) deliver(m protocol.Message) {
 
 // unavailable keeps a message waiting, without using up an attempt, while the
 // recipient's agent cannot take one (Antigravity's app is closed).
-func (d *Daemon) unavailable(ad adapter.Adapter, m protocol.Message) bool {
+func (d *Daemon) unavailable(ad adapter.Adapter, m protocol.Message, nativeID string) bool {
 	av, ok := ad.(adapter.Availability)
 	if !ok {
 		return false
 	}
 	ctx, cancel := context.WithTimeout(d.ctx, 10*time.Second)
-	up, why := av.Available(ctx)
+	up, why := av.Available(ctx, nativeID)
 	cancel()
 	if up {
 		return false
@@ -498,6 +498,7 @@ func (d *Daemon) runTurn(ad adapter.Adapter, m protocol.Message, si *protocol.Se
 	}
 	start := time.Now()
 	res := ad.RunTurn(d.ctx, req, obs)
+	openElsewhere := false
 	if createdUID != "" {
 		defer d.clearBusy(createdUID)
 	}
@@ -524,6 +525,16 @@ func (d *Daemon) runTurn(ad adapter.Adapter, m protocol.Message, si *protocol.Se
 	case res.Uncertain && target != "":
 		cur, _, _ := d.store.GetMessage(m.ID)
 		d.reconcile(cur, "turn outcome uncertain: "+errString(res.Err))
+	case errors.Is(res.Err, adapter.ErrOpenElsewhere) && si != nil:
+		// The session is open in a window Crewtalk did not see (its hooks
+		// may not run there). That window gets the message as its next
+		// turn; resuming it again would only be refused again.
+		openElsewhere = true
+		cur, _, _ := d.store.GetMessage(m.ID)
+		d.store.AddEvent(m.ID, "open_elsewhere", errString(res.Err))
+		if !d.wakeOpen(ad, cur, *si) {
+			d.wait(cur, "the window that has the session open (it gets the message at its next hook delivery point, or Crewtalk resumes the session once that window closes)", 30*time.Second)
+		}
 	default:
 		cur, _, _ := d.store.GetMessage(m.ID)
 		pe := protocol.AsError(res.Err)
@@ -533,7 +544,7 @@ func (d *Daemon) runTurn(ad adapter.Adapter, m protocol.Message, si *protocol.Se
 			d.retry(cur, "turn did not start: "+errString(res.Err), false)
 		}
 	}
-	if target != "" {
+	if target != "" && !openElsewhere {
 		_ = d.store.SetSessionState(target, protocol.SessionDormant, "Crewtalk-driven turn ended", 0)
 		d.completeHookDelivered(target, "the Crewtalk-driven turn ended", time.Time{})
 	}

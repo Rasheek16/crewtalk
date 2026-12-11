@@ -17,7 +17,7 @@ you never have to mention Crewtalk. Behind the plugins is a single Go binary: a
 small local daemon with a SQLite message store, and one adapter per agent
 that drives the agent's own native resume and session interfaces.
 
-> **Status: v0.1.1, an early proof of concept.** It works, and every claim in
+> **Status: v0.1.2, an early proof of concept.** It works, and every claim in
 > the capability table below comes from a live test, but it has been tested
 > live on one Windows 11 machine only. Read [what was tested](docs/testing.md)
 > before you rely on it.
@@ -102,18 +102,19 @@ crewtalk messages                                  # every message and its state
 | Find sessions | verified | verified | verified | verified |
 | Read history | verified | verified | verified | verified |
 | Create a session | verified | verified | verified | verified |
-| Resume a closed session | verified | verified | verified | while the app runs* |
+| Resume a closed session | verified | verified | verified | app: while it runs; CLI: yes* |
 | Deliver into an open session | verified | verified | verified | verified |
 | Steer an active turn | unsupported | Crewtalk-run turns only | unsupported | unsupported |
 | Prove delivery after a crash | verified | verified | verified | verified |
 | Know who is calling | verified | verified | verified | verified |
 
 *verified* means it passed a live test with the real agent (versions are in
-[docs/testing.md](docs/testing.md)). \*Antigravity runs every conversation
-inside its desktop app, so Crewtalk reaches Antigravity only while the app is
-open; a message for it waits, without failing, until the app starts. The full
-matrix, with every capability and its caveats, is in
-[docs/capabilities.md](docs/capabilities.md).
+[docs/testing.md](docs/testing.md)). \*A conversation started in the
+Antigravity desktop app lives inside the app, so Crewtalk reaches it only
+while the app is open; a message for it waits, without failing, until the app
+starts. A conversation started in the Antigravity CLI (`agy`) is resumed with
+`agy` at any time. The full matrix, with every capability and its caveats, is
+in [docs/capabilities.md](docs/capabilities.md).
 
 ## How a message travels
 

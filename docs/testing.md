@@ -262,6 +262,21 @@ conversations appeared in the tester's app and were deleted afterwards.
 | A conversation in an Antigravity project | not tested | Every test conversation was outside any project, with no folder. |
 | Model capacity | observed | Antigravity's model service answered "No capacity available" (503) several times; the app retried about a minute later each time, which delayed some answers by up to two minutes. |
 
+### Antigravity CLI
+
+Run on 2026-12-11 on the tester's Windows machine with `agy` 1.5.29, which
+loaded the Crewtalk plugin the app had installed (`agy plugin list` showed it
+enabled, with its tool server and hook). One test conversation was used and
+deleted afterwards. Crewtalk's own delivery to `agy` was covered by unit
+tests with a stand-in `agy`; it has not been run end to end yet.
+
+| Test | Result | Evidence |
+|---|---|---|
+| A closed conversation continues with `agy --print` | verified | `agy --conversation <id> -p ... --output-format json` answered in the same conversation, and printed its id and status as JSON. |
+| An open `agy` window is seen as open | verified | With the conversation open in an `agy` window, Crewtalk reported it as open in an Antigravity CLI window, held by that window's process; after the window closed, as closed. An `agy --print` turn does not hold the lock. |
+| Opening a window fires a hook | no | Opening an existing conversation in a window ran no hook, so the window's lock, not its hooks, tells Crewtalk it is open. |
+| A conversation's identity in tool calls | verified | In an `agy` turn, Crewtalk's `whoami` tool named the conversation (`antigravity:<id>`). |
+
 ## Model behavior worth knowing
 
 In the first approval tests, Claude and Hermes declined on their own judgment

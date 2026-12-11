@@ -116,3 +116,15 @@ type ProcInfo struct {
 	PID  int
 	Name string
 }
+
+// Locked reports whether another process holds a lock on a lock file (an
+// agent marking a session as open in one of its windows). It takes the lock
+// for an instant and lets it go; a missing file is not locked.
+func Locked(path string) bool {
+	unlock, held, err := TryLock(path)
+	if err != nil || held {
+		return held
+	}
+	unlock()
+	return false
+}

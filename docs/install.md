@@ -200,6 +200,31 @@ codex plugin add crewtalk@crewtalk
 For Hermes, copy `plugins/hermes/crewtalk` from the repository to
 `~/.hermes/plugins/crewtalk` and run `hermes plugins enable crewtalk`.
 
+## Desktop apps and terminals
+
+A message goes to the session where it is open. A session open in a desktop
+app gets the message in that app. A session open in a terminal gets it in
+the terminal. A closed session is resumed without a window.
+
+- **Claude desktop app.** Its Code tab runs Claude Code on your computer,
+  with the same plugins, so Crewtalk works there as it does in a terminal.
+  Its chat cannot run plugins from your computer, so it cannot reach
+  Crewtalk; nor can the Linux sandbox the chat runs commands in. Cowork
+  loads plugins from your Claude account. Adding the marketplace
+  `Rasheek16/crewtalk` there (Customize > Plugins) is not tested.
+- **Codex desktop app.** It shares `~/.codex` with the Codex CLI, so it has
+  the plugin and the hooks setup trusted. A chat the app has open gets a
+  message through `codex queue` once it is idle, as the app checks about
+  every ten seconds, or through its hooks while it works. Restart the app
+  after setup so chats it already has open load the hooks; Settings > Hooks
+  lists them.
+- **Antigravity.** The desktop app and the CLI (`agy`) share the plugin. A
+  conversation gets messages in the one it was started in. An idle `agy`
+  window takes a message when you next send it something.
+- **Hermes Agent.** Its terminal windows get messages in the window, and a
+  closed session is resumed without one. Hermes 1.0 moved sessions into its
+  gateway, which its desktop app uses; Crewtalk has not been tested with it.
+
 ## The daemon
 
 The daemon listens on `127.0.0.1` only, on a random port, and requires a

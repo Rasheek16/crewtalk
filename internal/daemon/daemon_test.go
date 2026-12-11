@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"os"
@@ -34,6 +35,9 @@ type fakeAdapter struct {
 	final   map[string]string
 	failFor map[string]error
 	onTurn  func(id string, req adapter.TurnRequest)
+	// heldElsewhere sessions are open in another process of the agent,
+	// which refuses to let Crewtalk resume them.
+	heldElsewhere map[string]bool
 }
 
 func newFake(ws, outside string) *fakeAdapter {
@@ -99,7 +103,11 @@ func (f *fakeAdapter) RunTurn(ctx context.Context, req adapter.TurnRequest, obs 
 	f.history[id] += req.Prompt
 	uncertain := f.uncertain
 	final, failErr, onTurn := f.final[id], f.failFor[id], f.onTurn
+	held := f.heldElsewhere[id]
 	f.mu.Unlock()
+	if held {
+		return adapter.TurnResult{Err: fmt.Errorf("thread/resume: %w: thread %s already has an active writer", adapter.ErrOpenElsewhere, id)}
+	}
 	if obs.Session != nil {
 		obs.Session(id)
 	}
@@ -763,6 +771,28 @@ func (w *wakingFake) Wake(ctx context.Context, id, prompt string) (string, error
 	return "queued", nil
 }
 
+// partWaker can wake no session: a message to an open, idle one waits for
+// its hooks without a wake being tried or an attempt used.
+type partWaker struct{ *wakingFake }
+
+func (partWaker) CanWake(string) bool { return false }
+
+func TestAWindowThatCannotBeWokenWaitsForItsHooks(t *testing.T) {
+	d, fa, _ := testDaemon(t, nil)
+	wf := &wakingFake{fakeAdapter: fa}
+	d.reg = adapter.NewRegistry(partWaker{wf})
+	fa.states["b"] = protocol.SessionIdle
+	r, _ := send(t, d, "a", SendParams{To: "fake:b", Message: "are you there?"})
+	settle(d)
+	m := msg(t, d, r.MessageID)
+	if m.DeliveryState != protocol.DeliveryQueued || len(wf.woken) != 0 || m.Attempts != 0 || m.LastError != "" || fa.turnCount() != 0 {
+		t.Fatalf("got %s, %d wakes, %d attempts, error %q, %d turns", m.DeliveryState, len(wf.woken), m.Attempts, m.LastError, fa.turnCount())
+	}
+	if !strings.Contains(m.WaitingFor, "next hook delivery point") {
+		t.Fatalf("waiting for %q", m.WaitingFor)
+	}
+}
+
 func TestOpenIdleWindowIsWokenThroughItsQueue(t *testing.T) {
 	d, fa, _ := testDaemon(t, nil)
 	wf := &wakingFake{fakeAdapter: fa}
@@ -992,7 +1022,7 @@ type awayFake struct {
 	up bool
 }
 
-func (a *awayFake) Available(ctx context.Context) (bool, string) {
+func (a *awayFake) Available(ctx context.Context, nativeID string) (bool, string) {
 	if a.up {
 		return true, ""
 	}
@@ -1149,5 +1179,37 @@ func TestSendToTheSessionInAFolder(t *testing.T) {
 	}
 	if _, err := send(t, d, "a", SendParams{To: "fake", Folder: fa.sessions["outside"].Cwd, Message: "hello"}); code(err) != protocol.CodeUnauthorized {
 		t.Fatalf("a folder outside the limits: %v", err)
+	}
+}
+
+// A session Crewtalk saw as closed turns out to be open in a window whose
+// hooks it never heard from (Codex: "thread already has an active writer").
+// The message goes to that window as its next turn, at once and once, and
+// the session is not recorded as closed.
+func TestSessionOpenElsewhereGetsTheMessageInThatWindow(t *testing.T) {
+	d, fa, _ := testDaemon(t, nil)
+	wf := &wakingFake{fakeAdapter: fa}
+	d.reg = adapter.NewRegistry(wf)
+	fa.heldElsewhere = map[string]bool{"b": true}
+	r, _ := send(t, d, "a", SendParams{To: "fake:b", Message: "how are you?"})
+	settle(d)
+	m := msg(t, d, r.MessageID)
+	if m.DeliveryState != protocol.DeliveryDelivered || m.DeliveredVia != QueueVia+"fake" || len(wf.woken) != 1 {
+		t.Fatalf("got %s via %q, woken %d", m.DeliveryState, m.DeliveredVia, len(wf.woken))
+	}
+	if m.ExecutionState != protocol.ExecProcessing {
+		t.Fatalf("execution %s: the window has not run the turn yet", m.ExecutionState)
+	}
+	settle(d)
+	if fa.turnCount() != 1 || len(wf.woken) != 1 {
+		t.Fatalf("tried again: %d resumes, %d wakes", fa.turnCount(), len(wf.woken))
+	}
+	// When that window cannot take it either, the message waits instead of
+	// resuming in a loop.
+	wf.err = errors.New("codex queue: no such thread")
+	r2, _ := send(t, d, "a", SendParams{To: "fake:b", Message: "still there?"})
+	settle(d)
+	if m := msg(t, d, r2.MessageID); m.DeliveryState != protocol.DeliveryQueued || !strings.Contains(m.WaitingFor, "window that has the session open") {
+		t.Fatalf("got %s waiting for %q", m.DeliveryState, m.WaitingFor)
 	}
 }

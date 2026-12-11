@@ -4,6 +4,33 @@ All notable changes are listed here. Versions follow [Semantic
 Versioning](https://semver.org/). Before 1.0, minor versions may change the
 protocol or configuration.
 
+## [0.1.2] - 2026-12-11
+
+### Added
+
+- Antigravity CLI (`agy`). Crewtalk finds the conversations started in `agy`,
+  which it keeps apart from the desktop app's, and delivers to each one where
+  it lives:
+  - An `agy` window that has the conversation open takes the message when
+    its next turn starts, or when its current turn ends.
+  - A closed conversation runs the turn with `agy --print`, without a
+    window, whether or not the desktop app is running.
+
+  A new Antigravity conversation starts in `agy` when the desktop app is not
+  running. Setup also finds Antigravity when only `agy` is installed.
+
+### Fixed
+
+- A Codex thread open in the Codex desktop app now gets its messages in that
+  window. Codex will not resume a thread that another of its processes has
+  open (the error is "already has an active writer"). Crewtalk now hands the
+  message to `codex queue`, and the window that has the thread open runs it
+  when the thread is idle. Before, the message waited until you typed
+  something in that window.
+- Crewtalk's three-minute setup check restores Codex hook trust when it is
+  missing from `config.toml`, for example after Codex rewrote the file.
+  Without it, Codex windows could not report their sessions to Crewtalk.
+
 ## [0.1.1] - 2026-12-11
 
 ### Fixed

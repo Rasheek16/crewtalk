@@ -194,7 +194,7 @@ var agentNames = []struct{ id, name string }{{"claude", "Claude Code"}, {"codex"
 // foundAgents lists the agents with a Crewtalk plugin that are installed on
 // this computer.
 func foundAgents() []string {
-	find := map[string]func() (string, error){"claude": claude.Executable, "codex": codex.Executable, "hermes": hermes.Executable, "antigravity": antigravity.Executable}
+	find := map[string]func() (string, error){"claude": claude.Executable, "codex": codex.Executable, "hermes": hermes.Executable, "antigravity": antigravity.AnyExecutable}
 	var out []string
 	for _, a := range agentNames {
 		if _, err := find[a.id](); err == nil {
@@ -346,7 +346,7 @@ func cmdDoctor(args []string) error {
 		detail := installedText(r)
 		if r.Installed {
 			if av, ok := a.(adapter.Availability); ok {
-				if up, _ := av.Available(ctx); !up {
+				if up, _ := av.Available(ctx, ""); !up {
 					detail += ", not running now (messages for it wait until it starts)"
 				}
 			}
