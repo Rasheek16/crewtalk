@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/Rasheek16/crewtalk/internal/config"
-	"github.com/Rasheek16/crewtalk/internal/plugin"
+	"github.com/Rasheek16/peerchirp/internal/config"
+	"github.com/Rasheek16/peerchirp/internal/plugin"
 )
 
-// ClaudeReplyRule is the Claude Code permission rule for Crewtalk's reply
+// ClaudeReplyRule is the Claude Code permission rule for PeerChirp's reply
 // tool. With auto mode on, Claude Code's permission check can refuse that
 // call as communication the user did not ask for, so a session could not
 // answer a message it was sent. The rule allows only that one tool; every

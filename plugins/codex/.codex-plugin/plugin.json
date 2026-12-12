@@ -1,6 +1,6 @@
 {
   "author": {
-    "name": "Crewtalk contributors"
+    "name": "PeerChirp contributors"
   },
   "description": "Talk to other AI agent sessions on this computer: ask Claude Code, Codex, Hermes or Antigravity, hand work off, and get replies back in this session.",
   "hooks": {
@@ -9,7 +9,7 @@
         {
           "hooks": [
             {
-              "command": "crewtalk hook codex PostToolUse",
+              "command": "peerchirp hook codex PostToolUse",
               "timeout": 15,
               "type": "command"
             }
@@ -21,7 +21,7 @@
         {
           "hooks": [
             {
-              "command": "crewtalk hook codex SessionEnd",
+              "command": "peerchirp hook codex SessionEnd",
               "timeout": 3,
               "type": "command"
             }
@@ -33,7 +33,7 @@
         {
           "hooks": [
             {
-              "command": "crewtalk hook codex SessionStart",
+              "command": "peerchirp hook codex SessionStart",
               "timeout": 15,
               "type": "command"
             }
@@ -45,7 +45,7 @@
         {
           "hooks": [
             {
-              "command": "crewtalk hook codex Stop",
+              "command": "peerchirp hook codex Stop",
               "timeout": 15,
               "type": "command"
             }
@@ -57,7 +57,7 @@
         {
           "hooks": [
             {
-              "command": "crewtalk hook codex UserPromptSubmit",
+              "command": "peerchirp hook codex UserPromptSubmit",
               "timeout": 15,
               "type": "command"
             }
@@ -79,9 +79,9 @@
       "Hand these failing tests to a new Claude Code session",
       "Check what my other Codex session is working on"
     ],
-    "developerName": "Crewtalk contributors",
-    "displayName": "Crewtalk",
-    "longDescription": "Crewtalk lets Codex ask Claude Code, Hermes, Antigravity and your other Codex sessions questions, hand work off, and get the replies back here. Messages to sessions that are closed resume them; replies arrive in this conversation on their own.",
+    "developerName": "PeerChirp contributors",
+    "displayName": "PeerChirp",
+    "longDescription": "PeerChirp lets Codex ask Claude Code, Hermes, Antigravity and your other Codex sessions questions, hand work off, and get the replies back here. Messages to sessions that are closed resume them; replies arrive in this conversation on their own.",
     "shortDescription": "Talk to other agent sessions"
   },
   "keywords": [
@@ -95,7 +95,7 @@
   ],
   "license": "Apache-2.0",
   "mcpServers": "./.mcp.json",
-  "name": "crewtalk",
+  "name": "peerchirp",
   "skills": "./skills/",
-  "version": "0.1.6"
+  "version": "0.2.0"
 }

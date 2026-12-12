@@ -9,15 +9,15 @@ import (
 )
 
 func TestHooksAddAndRemovePreserveOtherEntries(t *testing.T) {
-	t.Setenv("CREWTALK_HOME", t.TempDir())
+	t.Setenv("PEERCHIRP_HOME", t.TempDir())
 	path := filepath.Join(t.TempDir(), "settings.json")
 	orig := `{"model":"opus","hooks":{"Stop":[{"matcher":"","hooks":[{"type":"command","command":"notify-send done"}]}]}}`
 	os.WriteFile(path, []byte(orig), 0o600)
 
-	if err := addHooks(path, "claude", `C:\tools\crewtalk.exe`); err != nil {
+	if err := addHooks(path, "claude", `C:\tools\peerchirp.exe`); err != nil {
 		t.Fatal(err)
 	}
-	if err := addHooks(path, "claude", `C:\tools\crewtalk.exe`); err != nil { // idempotent
+	if err := addHooks(path, "claude", `C:\tools\peerchirp.exe`); err != nil { // idempotent
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(path)
@@ -33,20 +33,20 @@ func TestHooksAddAndRemovePreserveOtherEntries(t *testing.T) {
 	var m map[string]any
 	b, _ = os.ReadFile(path)
 	json.Unmarshal(b, &m)
-	if strings.Contains(string(b), "crewtalk") || !strings.Contains(string(b), "notify-send done") {
+	if strings.Contains(string(b), "peerchirp") || !strings.Contains(string(b), "notify-send done") {
 		t.Fatalf("uninstall wrong:\n%s", b)
 	}
-	backups, _ := filepath.Glob(filepath.Join(os.Getenv("CREWTALK_HOME"), "backups", "*.bak"))
+	backups, _ := filepath.Glob(filepath.Join(os.Getenv("PEERCHIRP_HOME"), "backups", "*.bak"))
 	if len(backups) == 0 {
 		t.Fatal("no backup written")
 	}
 }
 
 func TestInvalidJSONIsLeftUntouched(t *testing.T) {
-	t.Setenv("CREWTALK_HOME", t.TempDir())
+	t.Setenv("PEERCHIRP_HOME", t.TempDir())
 	path := filepath.Join(t.TempDir(), "hooks.json")
 	os.WriteFile(path, []byte("{not json"), 0o600)
-	if err := addHooks(path, "codex", "crewtalk"); err == nil {
+	if err := addHooks(path, "codex", "peerchirp"); err == nil {
 		t.Fatal("expected an error")
 	}
 	b, _ := os.ReadFile(path)

@@ -6,6 +6,26 @@ import (
 	"testing"
 )
 
+func TestTrustSettingAfterRename(t *testing.T) {
+	t.Setenv("PEERCHIRP_HOME", t.TempDir())
+	for _, tc := range []struct {
+		data string
+		want bool
+	}{
+		{`{"trust_crewtalk_tools":false}`, false},
+		{`{"trust_crewtalk_tools":false,"trust_peerchirp_tools":true}`, true},
+		{`{"trust_crewtalk_tools":true,"trust_peerchirp_tools":false}`, false},
+	} {
+		if err := os.WriteFile(File(), []byte(tc.data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := Load()
+		if err != nil || cfg.TrustPeerChirpTools != tc.want {
+			t.Fatalf("Load(%s) got trust=%t, err=%v", tc.data, cfg.TrustPeerChirpTools, err)
+		}
+	}
+}
+
 func TestInWorkspace(t *testing.T) {
 	root := t.TempDir()
 	ws := filepath.Join(root, "proj")
@@ -38,7 +58,7 @@ func TestRules(t *testing.T) {
 }
 
 func TestLoadMergesPartialFile(t *testing.T) {
-	t.Setenv("CREWTALK_HOME", t.TempDir())
+	t.Setenv("PEERCHIRP_HOME", t.TempDir())
 	os.WriteFile(File(), []byte(`{"workspaces":["x"],"auto_wake":false,"limits":{"max_conversation_depth":3}}`), 0o600)
 	c, err := Load()
 	if err != nil {

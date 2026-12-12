@@ -1,4 +1,4 @@
-// Package config loads the user's Crewtalk configuration. The configuration is
+// Package config loads the user's PeerChirp configuration. The configuration is
 // the authority on what agents may reach and do: agents can never widen it
 // through messages or tool arguments.
 package config
@@ -14,19 +14,19 @@ import (
 	"time"
 )
 
-// Home returns the Crewtalk state directory: $CREWTALK_HOME or ~/.crewtalk.
+// Home returns the PeerChirp state directory: $PEERCHIRP_HOME or ~/.peerchirp.
 func Home() string {
-	if h := os.Getenv("CREWTALK_HOME"); h != "" {
+	if h := os.Getenv("PEERCHIRP_HOME"); h != "" {
 		return h
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		home = "."
 	}
-	return filepath.Join(home, ".crewtalk")
+	return filepath.Join(home, ".peerchirp")
 }
 
-// Path joins a name onto the Crewtalk state directory.
+// Path joins a name onto the PeerChirp state directory.
 func Path(name ...string) string { return filepath.Join(append([]string{Home()}, name...)...) }
 
 // Limits bound agent-to-agent traffic. They exist to stop runaway loops and
@@ -64,19 +64,19 @@ type Provider struct {
 	AllowedModels []string `json:"allowed_models,omitempty"`
 	// Steer allows injecting into an active turn where the provider supports it.
 	Steer bool `json:"allow_steer"`
-	// TurnMode, when set, is applied to every turn Crewtalk drives in an
-	// existing session that has no recorded Crewtalk mode (for example
+	// TurnMode, when set, is applied to every turn PeerChirp drives in an
+	// existing session that has no recorded PeerChirp mode (for example
 	// "read-only" for Codex or "plan" for Claude). Empty keeps the agent's
 	// native configuration.
 	TurnMode string `json:"turn_mode,omitempty"`
-	// ShowInApp adds a session Crewtalk ran a turn in to the agent's desktop
+	// ShowInApp adds a session PeerChirp ran a turn in to the agent's desktop
 	// app when that app leaves it out (the Claude desktop app does not list
 	// sessions started with claude -p; adding one brings its window to the
 	// front). Unset means on.
 	ShowInApp *bool `json:"show_in_app,omitempty"`
 }
 
-// ShowsInApp reports whether Crewtalk adds sessions to the agent's desktop
+// ShowsInApp reports whether PeerChirp adds sessions to the agent's desktop
 // app (see ShowInApp).
 func (p Provider) ShowsInApp() bool { return p.ShowInApp == nil || *p.ShowInApp }
 
@@ -87,26 +87,26 @@ type Rule struct {
 	To   string `json:"to"`
 }
 
-// Config is the user's Crewtalk configuration.
+// Config is the user's PeerChirp configuration.
 type Config struct {
-	// Workspaces optionally limits Crewtalk to sessions working inside these
+	// Workspaces optionally limits PeerChirp to sessions working inside these
 	// directories. Empty (the default) means every session of every
 	// installed agent is reachable.
 	Workspaces []string `json:"workspaces"`
-	// AutoWake allows Crewtalk to resume dormant sessions and start turns in
+	// AutoWake allows PeerChirp to resume dormant sessions and start turns in
 	// idle ones when a message arrives.
 	AutoWake bool `json:"auto_wake"`
 	// AllowNewSessions allows agents to create new native sessions.
 	AllowNewSessions bool `json:"allow_new_sessions"`
 	// LogContent writes message bodies to the daemon log. Off by default.
 	LogContent bool `json:"log_content"`
-	// TrustCrewtalkTools pre-approves Crewtalk's own communication tools (and
-	// nothing else) in sessions Crewtalk starts, so a headless recipient can
+	// TrustPeerChirpTools pre-approves PeerChirp's own communication tools (and
+	// nothing else) in sessions PeerChirp starts, so a headless recipient can
 	// reply. Shell, file and every other tool keep their native approvals.
-	TrustCrewtalkTools bool `json:"trust_crewtalk_tools"`
+	TrustPeerChirpTools bool `json:"trust_peerchirp_tools"`
 	// KeepAgentsSetUp lets the daemon keep the agents' setup current: set up
-	// an agent installed after Crewtalk, refresh the plugins after a
-	// Crewtalk update, and reinstall a plugin an agent update dropped. A
+	// an agent installed after PeerChirp, refresh the plugins after a
+	// PeerChirp update, and reinstall a plugin an agent update dropped. A
 	// plugin the person removed in the agent is always left alone.
 	KeepAgentsSetUp bool                `json:"keep_agents_set_up"`
 	Rules           []Rule              `json:"rules"`
@@ -117,12 +117,12 @@ type Config struct {
 // Default returns the safe default configuration.
 func Default() Config {
 	return Config{
-		Workspaces:         nil,
-		AutoWake:           true,
-		AllowNewSessions:   true,
-		TrustCrewtalkTools: true,
-		KeepAgentsSetUp:    true,
-		Rules:              []Rule{{From: "*", To: "*"}},
+		Workspaces:          nil,
+		AutoWake:            true,
+		AllowNewSessions:    true,
+		TrustPeerChirpTools: true,
+		KeepAgentsSetUp:     true,
+		Rules:               []Rule{{From: "*", To: "*"}},
 		Providers: map[string]Provider{
 			"claude":      {Enabled: true, AllowedModes: []string{"plan", "dontAsk", "manual", "acceptEdits"}},
 			"codex":       {Enabled: true, AllowedModes: []string{"read-only", "workspace-write"}},
@@ -164,11 +164,19 @@ func Load() (Config, error) {
 	if err != nil {
 		return cfg, err
 	}
-	var fileCfg Config
+	var fileCfg struct {
+		Config
+		LegacyTrust *bool `json:"trust_crewtalk_tools"`
+	}
 	if err := json.Unmarshal(b, &fileCfg); err != nil {
 		return cfg, fmt.Errorf("parse %s: %w", File(), err)
 	}
-	merge(&cfg, fileCfg, b)
+	// A copied 0.1 config can disable pre-approval. Keep that restriction
+	// unless the user explicitly sets the renamed option.
+	if fileCfg.LegacyTrust != nil {
+		cfg.TrustPeerChirpTools = *fileCfg.LegacyTrust
+	}
+	merge(&cfg, fileCfg.Config, b)
 	return cfg, nil
 }
 
@@ -184,8 +192,8 @@ func merge(dst *Config, src Config, raw []byte) {
 	if _, ok := present["allow_new_sessions"]; ok {
 		dst.AllowNewSessions = src.AllowNewSessions
 	}
-	if _, ok := present["trust_crewtalk_tools"]; ok {
-		dst.TrustCrewtalkTools = src.TrustCrewtalkTools
+	if _, ok := present["trust_peerchirp_tools"]; ok {
+		dst.TrustPeerChirpTools = src.TrustPeerChirpTools
 	}
 	if _, ok := present["keep_agents_set_up"]; ok {
 		dst.KeepAgentsSetUp = src.KeepAgentsSetUp

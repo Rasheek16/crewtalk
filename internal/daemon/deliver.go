@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Rasheek16/crewtalk/internal/adapter"
-	"github.com/Rasheek16/crewtalk/internal/config"
-	"github.com/Rasheek16/crewtalk/internal/protocol"
-	"github.com/Rasheek16/crewtalk/internal/store"
-	"github.com/Rasheek16/crewtalk/internal/sysx"
+	"github.com/Rasheek16/peerchirp/internal/adapter"
+	"github.com/Rasheek16/peerchirp/internal/config"
+	"github.com/Rasheek16/peerchirp/internal/protocol"
+	"github.com/Rasheek16/peerchirp/internal/store"
+	"github.com/Rasheek16/peerchirp/internal/sysx"
 )
 
 func storeUpdate(ds *protocol.DeliveryState, es *protocol.ExecutionState) store.Update {
@@ -28,13 +28,13 @@ type observation struct {
 	PID    int
 }
 
-// observe merges the provider's own view of a session with what Crewtalk
-// knows: turns Crewtalk is driving and states reported by installed hooks. A
+// observe merges the provider's own view of a session with what PeerChirp
+// knows: turns PeerChirp is driving and states reported by installed hooks. A
 // recently modified transcript is never taken as evidence of a running
 // session.
 func (d *Daemon) observe(ctx context.Context, si protocol.SessionInfo) observation {
 	if owner := d.busyOwner(si.UID); owner != "" {
-		return observation{State: protocol.SessionRunning, Source: "turn driven by Crewtalk"}
+		return observation{State: protocol.SessionRunning, Source: "turn driven by PeerChirp"}
 	}
 	ad, ok := d.reg.Get(si.Provider)
 	if !ok {
@@ -123,7 +123,7 @@ func (d *Daemon) dispatchOnce() {
 		if d.ctx.Err() != nil {
 			return
 		}
-		// Messages for a session Crewtalk is already driving still go through
+		// Messages for a session PeerChirp is already driving still go through
 		// deliver(): it steers them in when asked and allowed, or records
 		// what they are waiting for. Only the message itself is exclusive.
 		if d.busyOwner("msg:"+m.ID) != "" {
@@ -329,7 +329,7 @@ func (d *Daemon) deliver(m protocol.Message) {
 		return
 	}
 	if !cfg.InWorkspace(si.Cwd) {
-		d.fail(m, protocol.Errorf(protocol.CodeUnauthorized, "destination is no longer inside the folders Crewtalk is limited to (workspaces in config.json)"))
+		d.fail(m, protocol.Errorf(protocol.CodeUnauthorized, "destination is no longer inside the folders PeerChirp is limited to (workspaces in config.json)"))
 		return
 	}
 	obs := d.observe(d.ctx, si)
@@ -337,7 +337,7 @@ func (d *Daemon) deliver(m protocol.Message) {
 	switch {
 	case obs.State == protocol.SessionDeleted:
 		d.fail(m, protocol.Errorf(protocol.CodeSessionNotFound, "session %s no longer exists", si.UID))
-	case obs.Source == "turn driven by Crewtalk":
+	case obs.Source == "turn driven by PeerChirp":
 		if m.Delivery.Mode == "steer" && pol.Steer {
 			if st, ok := ad.(adapter.Steerer); ok {
 				ctx, cancel := context.WithTimeout(d.ctx, 30*time.Second)
@@ -350,7 +350,7 @@ func (d *Daemon) deliver(m protocol.Message) {
 				}
 			}
 		}
-		d.wait(m, "the end of the session's current Crewtalk-driven turn (hooks deliver it earlier where installed)", 5*time.Second)
+		d.wait(m, "the end of the session's current PeerChirp-driven turn (hooks deliver it earlier where installed)", 5*time.Second)
 	case obs.State.Open():
 		if obs.State == protocol.SessionIdle && d.wakeOpen(ad, m, si) {
 			return
@@ -360,7 +360,7 @@ func (d *Daemon) deliver(m protocol.Message) {
 		d.retry(m, "session state unknown: "+obs.Source, true)
 	default: // dormant
 		if m.Delivery.Mode == "queue" || (m.Delivery.Wake != nil && !*m.Delivery.Wake) {
-			d.wait(m, "the recipient's next turn (sender asked Crewtalk not to wake it)", time.Minute)
+			d.wait(m, "the recipient's next turn (sender asked PeerChirp not to wake it)", time.Minute)
 			return
 		}
 		if !cfg.AutoWake {
@@ -412,7 +412,7 @@ func (d *Daemon) runTurn(ad adapter.Adapter, m protocol.Message, si *protocol.Se
 	if si != nil {
 		uid, cwd, native = si.UID, si.Cwd, si.NativeID
 		if !d.setBusy(uid, owner) {
-			d.wait(m, "another Crewtalk turn in the same session", 3*time.Second)
+			d.wait(m, "another PeerChirp turn in the same session", 3*time.Second)
 			return
 		}
 		defer d.clearBusy(uid)
@@ -423,7 +423,7 @@ func (d *Daemon) runTurn(ad adapter.Adapter, m protocol.Message, si *protocol.Se
 		}
 		defer d.store.ReleaseLease(uid, owner)
 		// Re-check under the lease: a person may have opened the session.
-		if obs := d.observe(d.ctx, *si); obs.State.Open() && obs.Source != "turn driven by Crewtalk" {
+		if obs := d.observe(d.ctx, *si); obs.State.Open() && obs.Source != "turn driven by PeerChirp" {
 			d.wait(m, "the open session's next hook delivery point", 10*time.Second)
 			return
 		}
@@ -444,7 +444,7 @@ func (d *Daemon) runTurn(ad adapter.Adapter, m protocol.Message, si *protocol.Se
 	resumeMode := ""
 	if si != nil {
 		if rec, _, ok, _ := d.store.GetSession(si.UID); ok {
-			if v, _ := rec.Meta["crewtalk_mode"].(string); v != "" {
+			if v, _ := rec.Meta["peerchirp_mode"].(string); v != "" {
 				resumeMode = v
 			}
 		}
@@ -453,7 +453,7 @@ func (d *Daemon) runTurn(ad adapter.Adapter, m protocol.Message, si *protocol.Se
 			resumeMode = pol.TurnMode
 		}
 	}
-	req := adapter.TurnRequest{ResumeMode: resumeMode, NativeID: native, New: m.NewSession, Cwd: cwd, Prompt: prompt, LaunchToken: token, CrewtalkExe: d.exe, CrewtalkHome: d.home, Timeout: cfg.TurnTimeout(), TrustCrewtalkTools: cfg.TrustCrewtalkTools}
+	req := adapter.TurnRequest{ResumeMode: resumeMode, NativeID: native, New: m.NewSession, Cwd: cwd, Prompt: prompt, LaunchToken: token, PeerChirpExe: d.exe, PeerChirpHome: d.home, Timeout: cfg.TurnTimeout(), TrustPeerChirpTools: cfg.TrustPeerChirpTools}
 	var createdUID string
 	obs := adapter.TurnObserver{
 		Session: func(id string) {
@@ -470,11 +470,11 @@ func (d *Daemon) runTurn(ad adapter.Adapter, m protocol.Message, si *protocol.Se
 			createdUID = newUID
 			now := time.Now().UTC()
 			info := protocol.SessionInfo{UID: newUID, Provider: m.To.Provider, NativeID: id, Cwd: cwd, CreatedAt: &now, LastActivity: &now,
-				State: protocol.SessionRunning, StateSource: "turn driven by Crewtalk", Managed: true}
+				State: protocol.SessionRunning, StateSource: "turn driven by PeerChirp", Managed: true}
 			if m.NewSession != nil {
 				info.Title, info.Model = m.NewSession.Title, m.NewSession.Model
 				if m.NewSession.Mode != "" && m.NewSession.Mode != "default" {
-					info.Meta = map[string]any{"crewtalk_mode": m.NewSession.Mode}
+					info.Meta = map[string]any{"peerchirp_mode": m.NewSession.Mode}
 				}
 			}
 			_ = d.store.UpsertSession(info)
@@ -493,7 +493,7 @@ func (d *Daemon) runTurn(ad adapter.Adapter, m protocol.Message, si *protocol.Se
 		},
 		Approval: func(detail string) {
 			_ = d.store.UpdateMessage(m.ID, store.Update{Execution: ptr(protocol.ExecAwaitingApproval)})
-			d.store.AddEvent(m.ID, "approval_requested", detail+" (declined: no human can approve inside a Crewtalk-driven turn)")
+			d.store.AddEvent(m.ID, "approval_requested", detail+" (declined: no human can approve inside a PeerChirp-driven turn)")
 		},
 	}
 	start := time.Now()
@@ -526,14 +526,14 @@ func (d *Daemon) runTurn(ad adapter.Adapter, m protocol.Message, si *protocol.Se
 		cur, _, _ := d.store.GetMessage(m.ID)
 		d.reconcile(cur, "turn outcome uncertain: "+errString(res.Err))
 	case errors.Is(res.Err, adapter.ErrOpenElsewhere) && si != nil:
-		// The session is open in a window Crewtalk did not see (its hooks
+		// The session is open in a window PeerChirp did not see (its hooks
 		// may not run there). That window gets the message as its next
 		// turn; resuming it again would only be refused again.
 		openElsewhere = true
 		cur, _, _ := d.store.GetMessage(m.ID)
 		d.store.AddEvent(m.ID, "open_elsewhere", errString(res.Err))
 		if !d.wakeOpen(ad, cur, *si) {
-			d.wait(cur, "the window that has the session open (it gets the message at its next hook delivery point, or Crewtalk resumes the session once that window closes)", 30*time.Second)
+			d.wait(cur, "the window that has the session open (it gets the message at its next hook delivery point, or PeerChirp resumes the session once that window closes)", 30*time.Second)
 		}
 	default:
 		cur, _, _ := d.store.GetMessage(m.ID)
@@ -545,8 +545,8 @@ func (d *Daemon) runTurn(ad adapter.Adapter, m protocol.Message, si *protocol.Se
 		}
 	}
 	if target != "" && !openElsewhere {
-		_ = d.store.SetSessionState(target, protocol.SessionDormant, "Crewtalk-driven turn ended", 0)
-		d.completeHookDelivered(target, "the Crewtalk-driven turn ended", time.Time{})
+		_ = d.store.SetSessionState(target, protocol.SessionDormant, "PeerChirp-driven turn ended", 0)
+		d.completeHookDelivered(target, "the PeerChirp-driven turn ended", time.Time{})
 		if res.Delivered {
 			d.showInApp(ad, m.To.Provider, target)
 		}
@@ -682,7 +682,7 @@ func ownTurn(m protocol.Message) bool {
 
 // ---------- hooks ----------
 
-// HookEvent is reported by `crewtalk hook <provider> <event>`.
+// HookEvent is reported by `peerchirp hook <provider> <event>`.
 type HookEvent struct {
 	Provider       string `json:"provider"`
 	Event          string `json:"event"`
@@ -829,7 +829,7 @@ var _ = errors.New
 var _ = config.Home
 
 // setupLoop keeps the agents' setup current: shortly after the daemon
-// starts (so it does not compete with `crewtalk setup`, which starts the
+// starts (so it does not compete with `peerchirp setup`, which starts the
 // daemon), then every SetupEvery.
 func (d *Daemon) setupLoop(keep func(context.Context, func(string, ...any))) {
 	defer d.wg.Done()

@@ -1,4 +1,4 @@
-// Package protocol defines the provider-independent Crewtalk message protocol.
+// Package protocol defines the provider-independent PeerChirp message protocol.
 //
 // The protocol is versioned. Every message carries the protocol version, a
 // unique id, a conversation id, an authenticated sender, a destination,
@@ -19,7 +19,7 @@ import (
 )
 
 // Version is the protocol version carried by every message.
-const Version = "crewtalk/1"
+const Version = "peerchirp/1"
 
 // DeliveryState tracks whether a message reached its destination session.
 type DeliveryState string
@@ -141,11 +141,11 @@ type DeliveryPrefs struct {
 	// recipient's next turn) or "steer" (inject into an active turn where the
 	// provider supports it and the user allows it).
 	Mode string `json:"mode,omitempty"`
-	// Wake set to false asks Crewtalk not to resume a dormant recipient.
+	// Wake set to false asks PeerChirp not to resume a dormant recipient.
 	Wake *bool `json:"wake,omitempty"`
 }
 
-// Message is a Crewtalk protocol message.
+// Message is a PeerChirp protocol message.
 type Message struct {
 	Protocol       string          `json:"protocol"`
 	ID             string          `json:"id"`
@@ -232,12 +232,12 @@ func AsError(err error) *Error {
 	return &Error{Code: CodeInternal, Message: err.Error()}
 }
 
-// CleanTitle turns a session title that an agent derived from a Crewtalk
-// envelope (its first message, in a session Crewtalk started) into a readable
-// one: "via Crewtalk: <the message's first line>".
+// CleanTitle turns a session title that an agent derived from a PeerChirp
+// envelope (its first message, in a session PeerChirp started) into a readable
+// one: "via PeerChirp: <the message's first line>".
 func CleanTitle(t string) string {
 	s := strings.TrimSpace(t)
-	if !strings.HasPrefix(s, "<crewtalk-message") {
+	if !strings.HasPrefix(s, "<peerchirp-message") {
 		return t
 	}
 	body := s
@@ -252,12 +252,12 @@ func CleanTitle(t string) string {
 		body = body[i+1:]
 	}
 	body = strings.TrimSpace(strings.SplitN(body, "\n", 2)[0])
-	body = strings.TrimSuffix(body, "</crewtalk-message>")
-	if body == "" || strings.HasPrefix(body, "<crewtalk-message") {
-		return "via Crewtalk"
+	body = strings.TrimSuffix(body, "</peerchirp-message>")
+	if body == "" || strings.HasPrefix(body, "<peerchirp-message") {
+		return "via PeerChirp"
 	}
 	if r := []rune(body); len(r) > 80 {
 		body = string(r[:80]) + "…"
 	}
-	return "via Crewtalk: " + body
+	return "via PeerChirp: " + body
 }

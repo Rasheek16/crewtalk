@@ -1,5 +1,9 @@
 # What was tested, and how
 
+This is the historical test record for Crewtalk 0.1.x, the predecessor of
+PeerChirp. It preserves the original command names, versions and test results.
+See the [current installation guide](install.md) for PeerChirp 0.2 and later.
+
 Everything marked *verified* in this project passed a live test with the real
 agent CLIs, real models and a real Crewtalk daemon. This page lists those tests
 and also what was **not** tested. Automated tests (`go test ./...`) cover the

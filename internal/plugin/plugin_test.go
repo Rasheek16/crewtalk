@@ -11,7 +11,7 @@ import (
 )
 
 func TestFilesAreValid(t *testing.T) {
-	for _, o := range []Options{{Exe: "crewtalk"}, {Exe: `C:\Program Files\Crewtalk\crewtalk.exe`, Home: `D:\state\crewtalk`, Windows: true}} {
+	for _, o := range []Options{{Exe: "peerchirp"}, {Exe: `C:\Program Files\PeerChirp\peerchirp.exe`, Home: `D:\state\peerchirp`, Windows: true}} {
 		files := Files(o)
 		for path, b := range files {
 			if strings.HasSuffix(path, ".json") {
@@ -23,16 +23,16 @@ func TestFilesAreValid(t *testing.T) {
 		}
 		for _, want := range []string{
 			".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json",
-			ClaudeDir + "/.claude-plugin/plugin.json", ClaudeDir + "/.mcp.json", ClaudeDir + "/hooks/hooks.json", ClaudeDir + "/skills/crewtalk/SKILL.md",
-			CodexDir + "/.codex-plugin/plugin.json", CodexDir + "/.mcp.json", CodexDir + "/skills/crewtalk/SKILL.md",
+			ClaudeDir + "/.claude-plugin/plugin.json", ClaudeDir + "/.mcp.json", ClaudeDir + "/hooks/hooks.json", ClaudeDir + "/skills/peerchirp/SKILL.md",
+			CodexDir + "/.codex-plugin/plugin.json", CodexDir + "/.mcp.json", CodexDir + "/skills/peerchirp/SKILL.md",
 			HermesDir + "/plugin.yaml", HermesDir + "/__init__.py", HermesDir + "/tools.json",
 		} {
 			if files[want] == nil {
 				t.Fatalf("missing %s", want)
 			}
 		}
-		skill := string(files[ClaudeDir+"/skills/crewtalk/SKILL.md"])
-		if !strings.HasPrefix(skill, "---\nname: crewtalk\ndescription: \"") || !strings.Contains(skill, "\n---\n\n# Crewtalk") {
+		skill := string(files[ClaudeDir+"/skills/peerchirp/SKILL.md"])
+		if !strings.HasPrefix(skill, "---\nname: peerchirp\ndescription: \"") || !strings.Contains(skill, "\n---\n\n# PeerChirp") {
 			t.Fatalf("skill front matter wrong:\n%.200s", skill)
 		}
 		hooks := string(files[ClaudeDir+"/hooks/hooks.json"])
@@ -44,13 +44,13 @@ func TestFilesAreValid(t *testing.T) {
 			t.Fatalf("codex manifest wrong:\n%s", codex)
 		}
 		if o.Home != "" {
-			if !strings.Contains(hooks, `--home D:/state/crewtalk hook claude`) {
+			if !strings.Contains(hooks, `--home D:/state/peerchirp hook claude`) {
 				t.Fatalf("pinned home missing from hooks:\n%s", hooks)
 			}
-			if !strings.Contains(string(files[ClaudeDir+"/.mcp.json"]), `"CREWTALK_HOME": "D:/state/crewtalk"`) {
+			if !strings.Contains(string(files[ClaudeDir+"/.mcp.json"]), `"PEERCHIRP_HOME": "D:/state/peerchirp"`) {
 				t.Fatal("pinned home missing from the tool server")
 			}
-			if !strings.Contains(string(files[HermesDir+"/__init__.py"]), `CREWTALK_HOME = "D:/state/crewtalk"`) {
+			if !strings.Contains(string(files[HermesDir+"/__init__.py"]), `PEERCHIRP_HOME = "D:/state/peerchirp"`) {
 				t.Fatal("pinned home missing from the Hermes plugin")
 			}
 		}
@@ -62,7 +62,7 @@ func TestFilesAreValid(t *testing.T) {
 			} `json:"mcpServers"`
 		}
 		_ = json.Unmarshal(files[CodexDir+"/.mcp.json"], &cm)
-		if !contains(cm.MCPServers["crewtalk"].EnvVars, "CREWTALK_LAUNCH_TOKEN") {
+		if !contains(cm.MCPServers["peerchirp"].EnvVars, "PEERCHIRP_LAUNCH_TOKEN") {
 			t.Fatalf("codex tool server does not receive the launch token: %+v", cm)
 		}
 	}
@@ -72,15 +72,15 @@ func TestFilesAreValid(t *testing.T) {
 // shell for Claude Code (Git Bash on Windows) and for Codex outside Windows,
 // PowerShell for Codex on Windows.
 func TestHookCommandQuoting(t *testing.T) {
-	plain := Options{Exe: "D:/tools/crewtalk.exe", Home: `D:\state\crewtalk`, Windows: true}
-	if got := command(plain, true, "hook", "codex", "Stop"); got != "D:/tools/crewtalk.exe --home D:/state/crewtalk hook codex Stop" {
+	plain := Options{Exe: "D:/tools/peerchirp.exe", Home: `D:\state\peerchirp`, Windows: true}
+	if got := command(plain, true, "hook", "codex", "Stop"); got != "D:/tools/peerchirp.exe --home D:/state/peerchirp hook codex Stop" {
 		t.Fatalf("plain paths should stay unquoted: %s", got)
 	}
-	spaced := Options{Exe: `C:\Users\Jo Smith\bin\crewtalk.exe`, Home: `C:\Users\Jo Smith\.crewtalk`, Windows: true}
-	if got := command(spaced, true, "hook", "codex", "Stop"); got != `& 'C:/Users/Jo Smith/bin/crewtalk.exe' --home 'C:/Users/Jo Smith/.crewtalk' hook codex Stop` {
+	spaced := Options{Exe: `C:\Users\Jo Smith\bin\peerchirp.exe`, Home: `C:\Users\Jo Smith\.peerchirp`, Windows: true}
+	if got := command(spaced, true, "hook", "codex", "Stop"); got != `& 'C:/Users/Jo Smith/bin/peerchirp.exe' --home 'C:/Users/Jo Smith/.peerchirp' hook codex Stop` {
 		t.Fatalf("PowerShell quoting wrong: %s", got)
 	}
-	if got := command(spaced, false, "hook", "claude", "Stop"); got != `"C:/Users/Jo Smith/bin/crewtalk.exe" --home "C:/Users/Jo Smith/.crewtalk" hook claude Stop` {
+	if got := command(spaced, false, "hook", "claude", "Stop"); got != `"C:/Users/Jo Smith/bin/peerchirp.exe" --home "C:/Users/Jo Smith/.peerchirp" hook claude Stop` {
 		t.Fatalf("POSIX quoting wrong: %s", got)
 	}
 	if got := shellQuote("/opt/it's $HOME", true); got != `'/opt/it''s $HOME'` {
@@ -90,10 +90,10 @@ func TestHookCommandQuoting(t *testing.T) {
 		t.Fatalf("POSIX must escape $ and backquote: %s", got)
 	}
 	files := Files(spaced)
-	if !strings.Contains(string(files[CodexDir+"/.codex-plugin/plugin.json"]), `& 'C:/Users/Jo Smith/bin/crewtalk.exe'`) {
+	if !strings.Contains(string(files[CodexDir+"/.codex-plugin/plugin.json"]), `& 'C:/Users/Jo Smith/bin/peerchirp.exe'`) {
 		t.Fatal("Codex hooks on Windows must use PowerShell quoting")
 	}
-	if !strings.Contains(string(files[ClaudeDir+"/hooks/hooks.json"]), `\"C:/Users/Jo Smith/bin/crewtalk.exe\"`) {
+	if !strings.Contains(string(files[ClaudeDir+"/hooks/hooks.json"]), `\"C:/Users/Jo Smith/bin/peerchirp.exe\"`) {
 		t.Fatal("Claude hooks must use POSIX quoting")
 	}
 }
@@ -116,11 +116,11 @@ func TestHermesTools(t *testing.T) {
 		if !strings.Contains(manifest, "  - "+tl.Name+"\n") {
 			t.Fatalf("%s missing from plugin.yaml provides_tools", tl.Name)
 		}
-		if tl.Tool == "send_message" && (!strings.Contains(tl.Description, "crewtalk_list_sessions") || !strings.Contains(tl.Description, "Do not wait for the answer")) {
+		if tl.Tool == "send_message" && (!strings.Contains(tl.Description, "peerchirp_list_sessions") || !strings.Contains(tl.Description, "Do not wait for the answer")) {
 			t.Fatal("send_message description must carry the when-to-use guidance with Hermes tool names")
 		}
 	}
-	if !seen["crewtalk_send_message"] || !seen["crewtalk_reply"] {
+	if !seen["peerchirp_send_message"] || !seen["peerchirp_reply"] {
 		t.Fatal("core tools missing")
 	}
 }
@@ -139,20 +139,20 @@ func TestHermesToolUsesCallerSession(t *testing.T) {
 	if python == "" {
 		t.Skip("python not available")
 	}
-	pluginFile := filepath.Join(t.TempDir(), "crewtalk_plugin.py")
+	pluginFile := filepath.Join(t.TempDir(), "peerchirp_plugin.py")
 	if err := os.WriteFile(pluginFile, Files(Options{})[HermesDir+"/__init__.py"], 0o644); err != nil {
 		t.Fatal(err)
 	}
 	script := `
 import importlib.util, os, sys
-spec = importlib.util.spec_from_file_location("crewtalk_plugin", sys.argv[1])
+spec = importlib.util.spec_from_file_location("peerchirp_plugin", sys.argv[1])
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 seen = []
 class Done:
     stdout, stderr, returncode = "{}", "", 0
 def run(argv, **kw):
-    seen.append(kw["env"].get("CREWTALK_HERMES_SESSION", ""))
+    seen.append(kw["env"].get("PEERCHIRP_HERMES_SESSION", ""))
     return Done()
 m.subprocess.run = run
 os.environ["HERMES_SESSION_ID"] = "phantom"
@@ -173,16 +173,16 @@ print(" ".join(seen))
 
 // TestRepositoryCopyIsCurrent keeps the plugin files checked into the
 // repository identical to what the generator writes. Regenerate them with
-// `go run ./cmd/crewtalk plugin export .` from the repository root.
+// `go run ./cmd/peerchirp plugin export .` from the repository root.
 func TestRepositoryCopyIsCurrent(t *testing.T) {
 	root := filepath.Join("..", "..")
-	for path, want := range Files(Options{Exe: "crewtalk"}) {
+	for path, want := range Files(Options{Exe: "peerchirp"}) {
 		got, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(path)))
 		if err != nil {
-			t.Fatalf("%s: %v (run `go run ./cmd/crewtalk plugin export .`)", path, err)
+			t.Fatalf("%s: %v (run `go run ./cmd/peerchirp plugin export .`)", path, err)
 		}
 		if !bytes.Equal(bytes.ReplaceAll(got, []byte("\r\n"), []byte("\n")), want) {
-			t.Fatalf("%s is out of date (run `go run ./cmd/crewtalk plugin export .`)", path)
+			t.Fatalf("%s is out of date (run `go run ./cmd/peerchirp plugin export .`)", path)
 		}
 	}
 }
@@ -197,7 +197,7 @@ func contains(list []string, s string) bool {
 }
 
 func TestClaudeWaitHook(t *testing.T) {
-	files := Files(Options{Exe: "crewtalk"})
+	files := Files(Options{Exe: "peerchirp"})
 	var claudeHooks struct {
 		Hooks map[string][]struct {
 			Hooks []map[string]any `json:"hooks"`
@@ -239,7 +239,7 @@ func TestClaudeWaitHook(t *testing.T) {
 }
 
 func TestCodexPreApprovesOnlyReplyAndReads(t *testing.T) {
-	s := server(Options{Exe: "crewtalk"}, true)
+	s := server(Options{Exe: "peerchirp"}, true)
 	tools, _ := s["tools"].(map[string]any)
 	if _, ok := tools["reply"]; !ok {
 		t.Fatal("reply is not pre-approved")
@@ -249,7 +249,7 @@ func TestCodexPreApprovesOnlyReplyAndReads(t *testing.T) {
 			t.Fatalf("%s must keep the session's normal approval", n)
 		}
 	}
-	if _, ok := server(Options{Exe: "crewtalk"}, false)["tools"]; ok {
+	if _, ok := server(Options{Exe: "peerchirp"}, false)["tools"]; ok {
 		t.Fatal("Claude Code's entry must not carry Codex settings")
 	}
 }

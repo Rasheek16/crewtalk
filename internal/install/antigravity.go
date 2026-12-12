@@ -8,9 +8,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Rasheek16/crewtalk/internal/adapter/antigravity"
-	"github.com/Rasheek16/crewtalk/internal/mcp"
-	"github.com/Rasheek16/crewtalk/internal/plugin"
+	"github.com/Rasheek16/peerchirp/internal/adapter/antigravity"
+	"github.com/Rasheek16/peerchirp/internal/mcp"
+	"github.com/Rasheek16/peerchirp/internal/plugin"
 )
 
 // AntigravitySettingsPath is Antigravity's settings file, which holds its
@@ -21,7 +21,7 @@ func AntigravitySettingsPath() string { return filepath.Join(antigravity.ConfigD
 var antigravityGrantKeys = []string{"userSettings", "globalPermissionGrants", "allow"}
 
 // AntigravityGrants are the Antigravity permissions for the plugin's tools
-// that answer a message or read Crewtalk's own state: the tools the Codex
+// that answer a message or read PeerChirp's own state: the tools the Codex
 // plugin approves. Without them Antigravity asks before a conversation
 // answers another agent. Sending, cancelling and reading another session's
 // conversation keep asking.

@@ -1,0 +1,51 @@
+:root {
+  --stone-0: oklch(100% 0 90);
+  --stone-50: oklch(98.5% 0.005 90);
+  --stone-100: oklch(95.5% 0.005 90);
+  --stone-200: oklch(89.5% 0.008 90);
+  --stone-300: oklch(84% 0.008 90);
+  --stone-400: oklch(78% 0.008 90);
+  --stone-600: oklch(49.5% 0.008 90);
+  --stone-700: oklch(40.5% 0.006 90);
+  --stone-750: oklch(34% 0.005 90);
+  --stone-800: oklch(29% 0.005 90);
+  --stone-900: oklch(23.8% 0.005 90);
+  --stone-950: oklch(21% 0.005 90);
+  --orange-50: oklch(95.4% 0.023 40);
+  --orange-100: oklch(90.5% 0.051 40);
+  --orange-300: oklch(79% 0.123 40);
+  --orange-400: oklch(70% 0.19 40);
+  --orange-500: oklch(65.2% 0.204 40);
+  --orange-700: oklch(52.6% 0.16 40);
+  --blue-600: oklch(45% 0.173 268);
+
+  --color-paper: var(--stone-50);
+  --color-surface: var(--stone-0);
+  --color-hover: var(--stone-100);
+  --color-ink: var(--stone-950);
+  --color-ink-2: var(--stone-700);
+  --color-muted: var(--stone-600);
+  --color-rule: var(--stone-200);
+  --color-rule-strong: var(--stone-300);
+  --color-accent: var(--orange-500);
+  --color-accent-bg: var(--orange-50);
+  --color-accent-hover: var(--orange-100);
+  --color-accent-ink: var(--orange-700);
+  --color-focus: var(--blue-600);
+  --color-night: var(--stone-900);
+  --color-night-2: var(--stone-800);
+  --color-night-rule: var(--stone-750);
+  --color-night-ink: var(--stone-50);
+  --color-night-muted: var(--stone-400);
+  --color-action: var(--orange-400);
+  --color-action-hover: var(--orange-300);
+  --color-focus-night: var(--orange-300);
+
+  --font-display: "Bricolage Grotesque", "Segoe UI", sans-serif;
+  --font-body: Geist, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", Consolas, monospace;
+  --container: 71rem;
+  --gutter: clamp(1.25rem, 5vw, 4rem);
+  --radius: 0.55rem;
+  --quick: 150ms ease;
+}

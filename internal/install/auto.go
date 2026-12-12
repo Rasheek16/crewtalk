@@ -6,15 +6,15 @@ package install
 // it installed. Ensure compares that record with the computer; the daemon
 // runs it when it starts and every few minutes:
 //
-//   - an agent installed after Crewtalk (a CLI, an editor extension or a
+//   - an agent installed after PeerChirp (a CLI, an editor extension or a
 //     desktop app) is set up as soon as it appears;
-//   - after Crewtalk is updated or moved, every plugin is refreshed;
+//   - after PeerChirp is updated or moved, every plugin is refreshed;
 //   - after an agent update that dropped the plugin or its files, the
 //     plugin is installed again; after any Codex update, Codex's trust in
-//     Crewtalk's hooks is checked again;
+//     PeerChirp's hooks is checked again;
 //   - a plugin the person removed or turned off in the agent itself, with
 //     no agent update in between, is left alone, and so is an agent removed
-//     with `crewtalk uninstall`. `crewtalk setup` sets them up again.
+//     with `peerchirp uninstall`. `peerchirp setup` sets them up again.
 
 import (
 	"context"
@@ -27,16 +27,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Rasheek16/crewtalk/internal/adapter/antigravity"
-	"github.com/Rasheek16/crewtalk/internal/adapter/claude"
-	"github.com/Rasheek16/crewtalk/internal/adapter/codex"
-	"github.com/Rasheek16/crewtalk/internal/adapter/hermes"
-	"github.com/Rasheek16/crewtalk/internal/config"
-	"github.com/Rasheek16/crewtalk/internal/plugin"
-	"github.com/Rasheek16/crewtalk/internal/sysx"
+	"github.com/Rasheek16/peerchirp/internal/adapter/antigravity"
+	"github.com/Rasheek16/peerchirp/internal/adapter/claude"
+	"github.com/Rasheek16/peerchirp/internal/adapter/codex"
+	"github.com/Rasheek16/peerchirp/internal/adapter/hermes"
+	"github.com/Rasheek16/peerchirp/internal/config"
+	"github.com/Rasheek16/peerchirp/internal/plugin"
+	"github.com/Rasheek16/peerchirp/internal/sysx"
 )
 
-// Agents lists the agents Crewtalk installs into, in display order.
+// Agents lists the agents PeerChirp installs into, in display order.
 var Agents = []string{"claude", "codex", "hermes", "antigravity"}
 
 // AgentExe finds an agent's program wherever it is installed.
@@ -83,12 +83,12 @@ type agentRecord struct {
 	Stamp   string `json:"stamp"`
 	Plugin  string `json:"plugin"`
 	Removed bool   `json:"removed,omitempty"`
-	// RemovedIn says where: "agent" (in the agent itself) or "crewtalk"
-	// (`crewtalk uninstall`).
+	// RemovedIn says where: "agent" (in the agent itself) or "peerchirp"
+	// (`peerchirp uninstall`).
 	RemovedIn string    `json:"removed_in,omitempty"`
 	Failed    string    `json:"failed,omitempty"`
 	At        time.Time `json:"at"`
-	// TrustStamp is Codex's config.toml as it was after Crewtalk last
+	// TrustStamp is Codex's config.toml as it was after PeerChirp last
 	// trusted its hooks there (see codexTrustState).
 	TrustStamp string `json:"trust_stamp,omitempty"`
 }
@@ -150,13 +150,13 @@ func (o Outcome) Changed() bool {
 	return o.Trusted > 0
 }
 
-// ErrBusy means another Crewtalk process is changing the setup.
-var ErrBusy = errors.New("another Crewtalk process is updating the agents' setup")
+// ErrBusy means another PeerChirp process is changing the setup.
+var ErrBusy = errors.New("another PeerChirp process is updating the agents' setup")
 
 // Ensure brings every agent's setup up to date, as described at the top of
-// this file. With force, as `crewtalk setup` runs it, every agent found is
+// this file. With force, as `peerchirp setup` runs it, every agent found is
 // set up again, including one removed earlier, and Ensure waits for another
-// Crewtalk process that is updating the setup instead of returning ErrBusy.
+// PeerChirp process that is updating the setup instead of returning ErrBusy.
 func Ensure(ctx context.Context, exe string, force bool) ([]Outcome, error) {
 	return EnsureAgents(ctx, exe, force, Agents)
 }
@@ -200,9 +200,9 @@ func EnsureAgents(ctx context.Context, exe string, force bool, agents []string) 
 		case prev.Failed != "":
 			install, o.Action, o.Why = true, "repaired", "trying again after: "+prev.Failed
 		case prev.Plugin != digest && on:
-			install, o.Action, o.Why = true, "refreshed", "Crewtalk was updated or moved"
+			install, o.Action, o.Why = true, "refreshed", "PeerChirp was updated or moved"
 		case updated && !whole:
-			install, o.Action, o.Why = true, "repaired", "the agent was updated and its Crewtalk plugin was missing or incomplete"
+			install, o.Action, o.Why = true, "repaired", "the agent was updated and its PeerChirp plugin was missing or incomplete"
 		case on && !whole:
 			install, o.Action, o.Why = true, "repaired", "the plugin's files were missing"
 		case !on:
@@ -216,7 +216,7 @@ func EnsureAgents(ctx context.Context, exe string, force bool, agents []string) 
 		case updated:
 			trust, o.Action, o.Why = a == "codex", "checked", "the agent was updated"
 		case a == "codex" && codexTrustGone(prev.TrustStamp):
-			trust, o.Action, o.Why = true, "checked", "Crewtalk's hooks were no longer trusted in Codex"
+			trust, o.Action, o.Why = true, "checked", "PeerChirp's hooks were no longer trusted in Codex"
 		default:
 			o.Action = "unchanged"
 		}
@@ -238,7 +238,7 @@ func EnsureAgents(ctx context.Context, exe string, force bool, agents []string) 
 			n, err := trustHooks(ctx, exe)
 			o.Trusted = n
 			if err != nil {
-				o.Action, o.Err = "failed", "trusting Crewtalk's hooks in Codex: "+err.Error()
+				o.Action, o.Err = "failed", "trusting PeerChirp's hooks in Codex: "+err.Error()
 			}
 		}
 		switch o.Action {
@@ -262,8 +262,8 @@ func EnsureAgents(ctx context.Context, exe string, force bool, agents []string) 
 	return out, nil
 }
 
-// MarkRemoved records that the person removed Crewtalk from an agent, so
-// Ensure leaves that agent alone until `crewtalk setup` runs again.
+// MarkRemoved records that the person removed PeerChirp from an agent, so
+// Ensure leaves that agent alone until `peerchirp setup` runs again.
 func MarkRemoved(agent string) error {
 	unlock, err := lockSetup(context.Background(), true)
 	if err != nil {
@@ -272,12 +272,12 @@ func MarkRemoved(agent string) error {
 	defer unlock()
 	rec := loadRecord()
 	r := rec.Agents[agent]
-	r.Removed, r.RemovedIn, r.At = true, "crewtalk", time.Now().UTC()
+	r.Removed, r.RemovedIn, r.At = true, "peerchirp", time.Now().UTC()
 	rec.Agents[agent] = r
 	return saveRecord(rec)
 }
 
-// lockSetup keeps two Crewtalk processes (the daemon and `crewtalk setup`)
+// lockSetup keeps two PeerChirp processes (the daemon and `peerchirp setup`)
 // from changing the agents' setup at once.
 func lockSetup(ctx context.Context, wait bool) (func(), error) {
 	path := config.Path("setup.lock")
@@ -355,16 +355,16 @@ func Origin(exe string) string {
 }
 
 func removedWhy(where string) string {
-	if where == "crewtalk" {
-		return "removed with `crewtalk uninstall`; run `crewtalk setup` to add it again"
+	if where == "peerchirp" {
+		return "removed with `peerchirp uninstall`; run `peerchirp setup` to add it again"
 	}
-	return "the plugin was removed or turned off in the agent; run `crewtalk setup` to add it again"
+	return "the plugin was removed or turned off in the agent; run `peerchirp setup` to add it again"
 }
 
 // codexTrustGone reports whether Codex's config.toml lost the trust records
-// of Crewtalk's hooks since Crewtalk last trusted them. Something other than
-// Crewtalk can rewrite that file (Codex's own apps do); without the records,
-// Codex does not run the hooks, and a window looks closed to Crewtalk. The
+// of PeerChirp's hooks since PeerChirp last trusted them. Something other than
+// PeerChirp can rewrite that file (Codex's own apps do); without the records,
+// Codex does not run the hooks, and a window looks closed to PeerChirp. The
 // check only reads the file; trusting again runs when the file changed since
 // the last attempt, so a hook Codex will not list is not retried in a loop.
 func codexTrustGone(last string) bool {
@@ -373,7 +373,7 @@ func codexTrustGone(last string) bool {
 }
 
 // codexTrustState reads Codex's config.toml: whether a trust record is
-// missing for any of Crewtalk's hooks, and the file's stamp.
+// missing for any of PeerChirp's hooks, and the file's stamp.
 func codexTrustState() (missing bool, fileStamp string) {
 	p := CodexConfigPath()
 	b, err := os.ReadFile(p)

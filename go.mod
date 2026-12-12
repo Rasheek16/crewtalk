@@ -1,4 +1,4 @@
-module github.com/Rasheek16/crewtalk
+module github.com/Rasheek16/peerchirp
 
 go 1.26.12
 

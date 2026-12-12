@@ -11,7 +11,7 @@ import (
 )
 
 // ResolveExe finds a native CLI. On Windows, npm installs .cmd shims whose
-// argument parsing goes through cmd.exe; Crewtalk never runs those. It looks
+// argument parsing goes through cmd.exe; PeerChirp never runs those. It looks
 // for the real executable the shim points at, using the glob patterns given
 // relative to the shim's directory.
 func ResolveExe(name, override string, shimTargets ...string) (string, error) {
@@ -47,8 +47,8 @@ func ResolveExe(name, override string, shimTargets ...string) (string, error) {
 // LookPath is exec.LookPath, except that under WSL it skips the Windows
 // drives (/mnt/c/...) that WSL adds to PATH. An agent found there is the
 // Windows installation: it keeps its sessions on the Windows side, under
-// Windows paths, so the Linux build of Crewtalk cannot work with it. Install
-// Crewtalk on Windows for Windows agents.
+// Windows paths, so the Linux build of PeerChirp cannot work with it. Install
+// PeerChirp on Windows for Windows agents.
 func LookPath(name string) (string, error) {
 	if runtime.GOOS != "linux" || !inWSL() {
 		return exec.LookPath(name)

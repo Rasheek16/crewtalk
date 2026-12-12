@@ -13,22 +13,22 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Rasheek16/crewtalk/internal/adapter"
-	"github.com/Rasheek16/crewtalk/internal/protocol"
-	"github.com/Rasheek16/crewtalk/internal/sysx"
+	"github.com/Rasheek16/peerchirp/internal/adapter"
+	"github.com/Rasheek16/peerchirp/internal/protocol"
+	"github.com/Rasheek16/peerchirp/internal/sysx"
 )
 
 // The Antigravity CLI (agy) keeps its conversations apart from the app's,
 // in ~/.gemini/antigravity-cli with the same layout (brain/<id>/...), and
-// loads the same plugins from ~/.gemini/config/plugins: Crewtalk's hooks and
+// loads the same plugins from ~/.gemini/config/plugins: PeerChirp's hooks and
 // tools run in it as in the app. A conversation lives in the front end that
 // started it. One started in agy is resumed with `agy --conversation <id>
 // --print`, and never goes through the app; an open agy window takes a
-// message through Crewtalk's hooks.
+// message through PeerChirp's hooks.
 
 // CLIHome is where the Antigravity CLI keeps its conversations.
 func CLIHome() string {
-	if h := os.Getenv("CREWTALK_ANTIGRAVITY_CLI_HOME"); h != "" {
+	if h := os.Getenv("PEERCHIRP_ANTIGRAVITY_CLI_HOME"); h != "" {
 		return h
 	}
 	home, _ := os.UserHomeDir()
@@ -47,7 +47,7 @@ func IsCLI(id string) bool {
 }
 
 // AnyExecutable finds the Antigravity app, else its CLI: either one loads
-// the Crewtalk plugin from the same folder.
+// the PeerChirp plugin from the same folder.
 func AnyExecutable() (string, error) {
 	if p, err := Executable(); err == nil {
 		return p, nil
@@ -194,10 +194,10 @@ func (a *Adapter) runCLI(ctx context.Context, req adapter.TurnRequest, obs adapt
 	}
 	cmd.Env = os.Environ()
 	if req.LaunchToken != "" {
-		cmd.Env = append(cmd.Env, "CREWTALK_LAUNCH_TOKEN="+req.LaunchToken)
+		cmd.Env = append(cmd.Env, "PEERCHIRP_LAUNCH_TOKEN="+req.LaunchToken)
 	}
-	if req.CrewtalkHome != "" {
-		cmd.Env = append(cmd.Env, "CREWTALK_HOME="+req.CrewtalkHome)
+	if req.PeerChirpHome != "" {
+		cmd.Env = append(cmd.Env, "PEERCHIRP_HOME="+req.PeerChirpHome)
 	}
 	sysx.Background(cmd)
 	if req.NativeID != "" {

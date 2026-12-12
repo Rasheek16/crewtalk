@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fails when a module compiled into the crewtalk binary is not under a
+# Fails when a module compiled into the peerchirp binary is not under a
 # permissive license compatible with Apache-2.0 distribution (MIT, BSD, ISC,
 # Apache-2.0). It checks each module's own LICENSE file; a module's catalog of
 # third-party notices (for example modernc's LICENSE-3RD-PARTY.md) is copied
@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 
 for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
   GOOS="${target%/*}" GOARCH="${target#*/}" go list -deps \
-    -f '{{with .Module}}{{if not .Main}}{{.Path}}{{end}}{{end}}' ./cmd/crewtalk
+    -f '{{with .Module}}{{if not .Main}}{{.Path}}{{end}}{{end}}' ./cmd/peerchirp
 done | sort -u | {
 status=0
 while read -r path; do

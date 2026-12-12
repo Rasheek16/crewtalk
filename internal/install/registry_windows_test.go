@@ -12,7 +12,7 @@ import (
 )
 
 // testKey stands in for the real Run and Environment keys.
-const testKey = `Software\CrewtalkTest`
+const testKey = `Software\PeerChirpTest`
 
 func useTestKeys(t *testing.T) {
 	t.Helper()
@@ -28,20 +28,20 @@ func useTestKeys(t *testing.T) {
 
 func TestAutostartUsesTheWindowlessLauncher(t *testing.T) {
 	useTestKeys(t)
-	t.Setenv("CREWTALK_HOME", "")
+	t.Setenv("PEERCHIRP_HOME", "")
 	dir := t.TempDir()
-	exe := filepath.Join(dir, "crewtalk.exe")
+	exe := filepath.Join(dir, "peerchirp.exe")
 	if _, err := EnableAutostart(exe); err == nil {
-		t.Fatal("enabled without crewtalkw.exe beside crewtalk.exe")
+		t.Fatal("enabled without peerchirpw.exe beside peerchirp.exe")
 	}
-	os.WriteFile(filepath.Join(dir, "crewtalkw.exe"), []byte("x"), 0o755)
+	os.WriteFile(filepath.Join(dir, "peerchirpw.exe"), []byte("x"), 0o755)
 	if _, err := EnableAutostart(exe); err != nil {
 		t.Fatal(err)
 	}
 	k, _ := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE)
 	v, _, err := k.GetStringValue(runValue)
 	k.Close()
-	if err != nil || v != `"`+filepath.Join(dir, "crewtalkw.exe")+`"` {
+	if err != nil || v != `"`+filepath.Join(dir, "peerchirpw.exe")+`"` {
 		t.Fatalf("Run value = %q, %v", v, err)
 	}
 	if !AutostartEnabled() {
@@ -63,7 +63,7 @@ func TestAddToUserPathKeepsEntriesAndType(t *testing.T) {
 	}
 	k.SetExpandStringValue("Path", `%USERPROFILE%\bin;C:\Tools`)
 	k.Close()
-	dir := `C:\Users\someone\AppData\Local\Programs\Crewtalk`
+	dir := `C:\Users\someone\AppData\Local\Programs\PeerChirp`
 	if added, err := AddToUserPath(dir); err != nil || !added {
 		t.Fatalf("added=%v err=%v", added, err)
 	}
@@ -80,16 +80,16 @@ func TestAddToUserPathKeepsEntriesAndType(t *testing.T) {
 
 func TestInstallSelfCopiesBothProgramsAndMovesTheOldAside(t *testing.T) {
 	src := t.TempDir()
-	os.WriteFile(filepath.Join(src, "crewtalk.exe"), []byte("new"), 0o755)
-	os.WriteFile(filepath.Join(src, "crewtalkw.exe"), []byte("neww"), 0o755)
+	os.WriteFile(filepath.Join(src, "peerchirp.exe"), []byte("new"), 0o755)
+	os.WriteFile(filepath.Join(src, "peerchirpw.exe"), []byte("neww"), 0o755)
 	dst := t.TempDir()
-	t.Setenv("CREWTALK_INSTALL_DIR", dst)
-	os.WriteFile(filepath.Join(dst, "crewtalk.exe"), []byte("old"), 0o755)
-	got, err := InstallSelf(filepath.Join(src, "crewtalk.exe"))
-	if err != nil || got != filepath.Join(dst, "crewtalk.exe") {
+	t.Setenv("PEERCHIRP_INSTALL_DIR", dst)
+	os.WriteFile(filepath.Join(dst, "peerchirp.exe"), []byte("old"), 0o755)
+	got, err := InstallSelf(filepath.Join(src, "peerchirp.exe"))
+	if err != nil || got != filepath.Join(dst, "peerchirp.exe") {
 		t.Fatalf("InstallSelf = %q, %v", got, err)
 	}
-	for name, want := range map[string]string{"crewtalk.exe": "new", "crewtalkw.exe": "neww"} {
+	for name, want := range map[string]string{"peerchirp.exe": "new", "peerchirpw.exe": "neww"} {
 		if b, _ := os.ReadFile(filepath.Join(dst, name)); string(b) != want {
 			t.Fatalf("%s = %q", name, b)
 		}
@@ -100,30 +100,30 @@ func TestInstallSelfCopiesBothProgramsAndMovesTheOldAside(t *testing.T) {
 }
 
 // A second update while an agent session still runs the copy the first
-// update moved aside: crewtalk.exe.old cannot be deleted, so the current
+// update moved aside: peerchirp.exe.old cannot be deleted, so the current
 // copy goes aside under another name, and the cleanup takes both later.
 func TestInstallSelfWhileTheMovedAsideCopyStillRuns(t *testing.T) {
 	src := t.TempDir()
-	os.WriteFile(filepath.Join(src, "crewtalk.exe"), []byte("v3"), 0o755)
+	os.WriteFile(filepath.Join(src, "peerchirp.exe"), []byte("v3"), 0o755)
 	dst := t.TempDir()
-	t.Setenv("CREWTALK_INSTALL_DIR", dst)
-	os.WriteFile(filepath.Join(dst, "crewtalk.exe"), []byte("v2"), 0o755)
-	os.WriteFile(filepath.Join(dst, "crewtalk.exe.old"), []byte("v1"), 0o755)
-	held, err := os.Open(filepath.Join(dst, "crewtalk.exe.old")) // Go opens without delete sharing, like a running program
+	t.Setenv("PEERCHIRP_INSTALL_DIR", dst)
+	os.WriteFile(filepath.Join(dst, "peerchirp.exe"), []byte("v2"), 0o755)
+	os.WriteFile(filepath.Join(dst, "peerchirp.exe.old"), []byte("v1"), 0o755)
+	held, err := os.Open(filepath.Join(dst, "peerchirp.exe.old")) // Go opens without delete sharing, like a running program
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Remove(filepath.Join(dst, "crewtalk.exe.old")); err == nil {
+	if err := os.Remove(filepath.Join(dst, "peerchirp.exe.old")); err == nil {
 		t.Skip("this file system lets an open file be deleted; nothing to test")
 	}
-	if _, err := InstallSelf(filepath.Join(src, "crewtalk.exe")); err != nil {
+	if _, err := InstallSelf(filepath.Join(src, "peerchirp.exe")); err != nil {
 		t.Fatalf("InstallSelf: %v", err)
 	}
-	if b, _ := os.ReadFile(filepath.Join(dst, "crewtalk.exe")); string(b) != "v3" {
-		t.Fatalf("crewtalk.exe = %q", b)
+	if b, _ := os.ReadFile(filepath.Join(dst, "peerchirp.exe")); string(b) != "v3" {
+		t.Fatalf("peerchirp.exe = %q", b)
 	}
 	held.Close()
-	RemoveLeftovers(filepath.Join(dst, "crewtalk.exe"))
+	RemoveLeftovers(filepath.Join(dst, "peerchirp.exe"))
 	left, _ := filepath.Glob(filepath.Join(dst, "*"))
 	if len(left) != 1 {
 		t.Fatalf("after cleanup: %v", left)

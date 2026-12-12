@@ -1,15 +1,15 @@
-# Contributing to Crewtalk
+# Contributing to PeerChirp
 
-Thanks for helping. Crewtalk is small, and contributions of every size are
+Thanks for helping. PeerChirp is small, and contributions of every size are
 welcome: bug reports, docs fixes, tests, and adapters for more agents.
 
 ## Reporting bugs
 
 Open an issue with:
 
-- `crewtalk version` and `crewtalk doctor` output;
+- `peerchirp version` and `peerchirp doctor` output;
 - your OS and the agent versions involved;
-- `crewtalk messages show <id>` for the message that misbehaved, with anything
+- `peerchirp messages show <id>` for the message that misbehaved, with anything
   private removed;
 - what you expected to happen.
 
@@ -18,7 +18,7 @@ Security issues go through [SECURITY.md](SECURITY.md), not public issues.
 ## Building and testing
 
 ```
-go build ./cmd/crewtalk
+go build ./cmd/peerchirp
 go vet ./...
 go test ./...
 ```

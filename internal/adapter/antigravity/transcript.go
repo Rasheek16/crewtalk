@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Rasheek16/crewtalk/internal/protocol"
+	"github.com/Rasheek16/peerchirp/internal/protocol"
 )
 
 // step is one line of a conversation's transcript.
@@ -93,7 +93,7 @@ func (s step) at() *time.Time {
 }
 
 // text is what the step says, without Antigravity's wrappers, and the role it
-// has in Crewtalk's history; ok is false for steps that are not messages
+// has in PeerChirp's history; ok is false for steps that are not messages
 // (tool calls and their output).
 func (s step) text() (role, text string, ok bool) {
 	switch s.Type {
@@ -140,7 +140,7 @@ func systemMessage(c string) string {
 	return strings.TrimSpace(body)
 }
 
-// history turns transcript steps into Crewtalk history items.
+// history turns transcript steps into PeerChirp history items.
 func history(steps []step) []protocol.HistoryItem {
 	var items []protocol.HistoryItem
 	for _, s := range steps {

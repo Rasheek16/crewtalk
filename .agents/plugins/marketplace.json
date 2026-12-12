@@ -1,12 +1,12 @@
 {
   "interface": {
-    "displayName": "Crewtalk"
+    "displayName": "PeerChirp"
   },
-  "name": "crewtalk",
+  "name": "peerchirp",
   "plugins": [
     {
       "category": "Developer Tools",
-      "name": "crewtalk",
+      "name": "peerchirp",
       "policy": {
         "authentication": "ON_INSTALL",
         "installation": "AVAILABLE"

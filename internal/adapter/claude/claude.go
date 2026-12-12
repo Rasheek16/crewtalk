@@ -29,10 +29,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Rasheek16/crewtalk/internal/adapter"
-	"github.com/Rasheek16/crewtalk/internal/config"
-	"github.com/Rasheek16/crewtalk/internal/protocol"
-	"github.com/Rasheek16/crewtalk/internal/sysx"
+	"github.com/Rasheek16/peerchirp/internal/adapter"
+	"github.com/Rasheek16/peerchirp/internal/config"
+	"github.com/Rasheek16/peerchirp/internal/protocol"
+	"github.com/Rasheek16/peerchirp/internal/sysx"
 )
 
 // Adapter is the Claude Code adapter.
@@ -71,7 +71,7 @@ func (a *Adapter) Name() string { return "claude" }
 // Efforts supported by Claude Code's --effort flag.
 var Efforts = []string{"low", "medium", "high", "xhigh", "max"}
 
-// allModes are Claude Code permission modes Crewtalk may pass. bypassPermissions
+// allModes are Claude Code permission modes PeerChirp may pass. bypassPermissions
 // is never passed, whatever the configuration says.
 var allModes = []string{"plan", "dontAsk", "manual", "default", "acceptEdits", "auto"}
 
@@ -105,7 +105,7 @@ func (a *Adapter) resolve(cfg *config.Config) (string, error) {
 }
 
 // Places are where Claude Code may be installed outside PATH, in the order
-// Crewtalk tries them: the native installer's folder, the copy each VS
+// PeerChirp tries them: the native installer's folder, the copy each VS
 // Code-based editor's Claude Code extension bundles, and the copy the
 // Claude desktop app downloads. Every one of them keeps its settings,
 // plugins and sessions in the same folder, so one plugin install serves
@@ -132,12 +132,12 @@ func Places() []string {
 	return out
 }
 
-// WakeMinVersion is the oldest Claude Code release Crewtalk's background wait
+// WakeMinVersion is the oldest Claude Code release PeerChirp's background wait
 // hook was tested with. Its asyncRewake field must run the hook in the
 // background; a release that ran it in the foreground would hold the session.
 var WakeMinVersion = [3]int{2, 1, 337}
 
-// SupportsWake reports whether the installed Claude Code runs Crewtalk's
+// SupportsWake reports whether the installed Claude Code runs PeerChirp's
 // background wait hook in the background. Unknown means no.
 func SupportsWake(ctx context.Context) bool {
 	exe := os.Getenv("CLAUDE_CODE_EXECPATH")
@@ -263,9 +263,9 @@ func (a *Adapter) Detect(ctx context.Context, cfg config.Config) adapter.Report 
 			adapter.CapIdentity:     adapter.Verified,
 		},
 		Notes: []string{
-			"Running sessions receive messages through Claude Code hooks (PostToolUse during a turn, Stop at the end of a turn, UserPromptSubmit and SessionStart). Hooks must be installed with `crewtalk install claude`, except in sessions Crewtalk starts itself.",
-			"From Claude Code 2.1.337, an open, idle window is woken when a message arrives: the plugin's background hook (asyncRewake) starts a turn with it. Older versions get it at the window's next hook, or Crewtalk resumes the session once the window is closed.",
-			"Turns Crewtalk runs are headless (`claude -p`) with --permission-prompts none: anything that would need a human approval is denied, never bypassed.",
+			"Running sessions receive messages through Claude Code hooks (PostToolUse during a turn, Stop at the end of a turn, UserPromptSubmit and SessionStart). Hooks must be installed with `peerchirp install claude`, except in sessions PeerChirp starts itself.",
+			"From Claude Code 2.1.337, an open, idle window is woken when a message arrives: the plugin's background hook (asyncRewake) starts a turn with it. Older versions get it at the window's next hook, or PeerChirp resumes the session once the window is closed.",
+			"Turns PeerChirp runs are headless (`claude -p`) with --permission-prompts none: anything that would need a human approval is denied, never bypassed.",
 		},
 	}
 	exe, err := a.resolve(&cfg)
@@ -818,7 +818,7 @@ func (a *Adapter) ValidateNew(ctx context.Context, spec *protocol.NewSessionSpec
 		}
 	}
 	for k := range spec.Options {
-		return protocol.Errorf(protocol.CodeInvalidOption, "Claude Code has no Crewtalk-exposed option %q", k)
+		return protocol.Errorf(protocol.CodeInvalidOption, "Claude Code has no PeerChirp-exposed option %q", k)
 	}
 	if len([]rune(spec.Title)) > 120 {
 		return protocol.Errorf(protocol.CodeInvalidOption, "title is longer than 120 characters")
@@ -837,17 +837,17 @@ type streamEvent struct {
 	PermissionDenials []json.RawMessage `json:"permission_denials"`
 }
 
-// ManagedMCPConfig returns the --mcp-config JSON for a Crewtalk-launched session.
+// ManagedMCPConfig returns the --mcp-config JSON for a PeerChirp-launched session.
 func ManagedMCPConfig(exe, home, token string) string {
-	cfg := map[string]any{"mcpServers": map[string]any{"crewtalk": map[string]any{
+	cfg := map[string]any{"mcpServers": map[string]any{"peerchirp": map[string]any{
 		"type": "stdio", "command": exe, "args": []string{"mcp"},
-		"env": map[string]string{"CREWTALK_LAUNCH_TOKEN": token, "CREWTALK_HOME": home},
+		"env": map[string]string{"PEERCHIRP_LAUNCH_TOKEN": token, "PEERCHIRP_HOME": home},
 	}}}
 	b, _ := json.Marshal(cfg)
 	return string(b)
 }
 
-// HookSettings returns Claude Code settings JSON that wires Crewtalk's hooks.
+// HookSettings returns Claude Code settings JSON that wires PeerChirp's hooks.
 func HookSettings(exe string) map[string]any {
 	cmd := func(event string) []any {
 		return []any{map[string]any{"matcher": "", "hooks": []any{map[string]any{
@@ -863,7 +863,7 @@ func HookSettings(exe string) map[string]any {
 	}}
 }
 
-// HookCommand is the shell command Claude Code runs for a Crewtalk hook.
+// HookCommand is the shell command Claude Code runs for a PeerChirp hook.
 func HookCommand(exe, event string) string {
 	return `"` + filepath.ToSlash(exe) + `" hook claude ` + event
 }
@@ -900,25 +900,25 @@ func (a *Adapter) RunTurn(ctx context.Context, req adapter.TurnRequest, obs adap
 			mode = req.ResumeMode
 		}
 	}
-	// The permission mode is always explicit, so a Crewtalk-driven turn never
+	// The permission mode is always explicit, so a PeerChirp-driven turn never
 	// inherits a bypassPermissions default from the user's settings.
 	args = append(args, "--permission-mode", mode)
 	// With the plugin installed, its tools and hooks are already in every
 	// session (they read the launch token from this process's environment);
-	// adding Crewtalk's per-turn setup as well would duplicate both.
+	// adding PeerChirp's per-turn setup as well would duplicate both.
 	plug := PluginEnabled()
-	if req.TrustCrewtalkTools {
-		// Only Crewtalk's communication tools; everything else keeps its
+	if req.TrustPeerChirpTools {
+		// Only PeerChirp's communication tools; everything else keeps its
 		// native permission handling.
-		tools := "mcp__crewtalk"
+		tools := "mcp__peerchirp"
 		if plug {
 			tools = PluginToolPrefix
 		}
 		args = append(args, "--allowedTools", tools)
 	}
 	if !plug {
-		settings, _ := json.Marshal(HookSettings(req.CrewtalkExe))
-		args = append(args, "--settings", string(settings), "--mcp-config", ManagedMCPConfig(req.CrewtalkExe, req.CrewtalkHome, req.LaunchToken))
+		settings, _ := json.Marshal(HookSettings(req.PeerChirpExe))
+		args = append(args, "--settings", string(settings), "--mcp-config", ManagedMCPConfig(req.PeerChirpExe, req.PeerChirpHome, req.LaunchToken))
 	}
 	if obs.Session != nil {
 		obs.Session(nativeID)
@@ -931,7 +931,7 @@ func (a *Adapter) RunTurn(ctx context.Context, req adapter.TurnRequest, obs adap
 	}
 	cmd := exec.CommandContext(tctx, exe, args...)
 	cmd.Dir = req.Cwd
-	cmd.Env = append(os.Environ(), "CREWTALK_HOME="+req.CrewtalkHome, "CREWTALK_LAUNCH_TOKEN="+req.LaunchToken)
+	cmd.Env = append(os.Environ(), "PEERCHIRP_HOME="+req.PeerChirpHome, "PEERCHIRP_LAUNCH_TOKEN="+req.LaunchToken)
 	cmd.Stdin = strings.NewReader(req.Prompt)
 	sysx.Background(cmd)
 	stdout, err := cmd.StdoutPipe()
@@ -1030,16 +1030,16 @@ func newUUID() string {
 	return string(b[0:8]) + "-" + string(b[8:12]) + "-" + string(b[12:16]) + "-" + string(b[16:20]) + "-" + string(b[20:32])
 }
 
-// Executable returns the Claude Code CLI Crewtalk uses.
+// Executable returns the Claude Code CLI PeerChirp uses.
 func Executable() (string, error) { return New().resolve(nil) }
 
-// PluginID is the Crewtalk plugin's id in Claude Code.
-const PluginID = "crewtalk@crewtalk"
+// PluginID is the PeerChirp plugin's id in Claude Code.
+const PluginID = "peerchirp@peerchirp"
 
-// PluginToolPrefix is how Claude Code names the Crewtalk plugin's tools.
-const PluginToolPrefix = "mcp__plugin_crewtalk_crewtalk"
+// PluginToolPrefix is how Claude Code names the PeerChirp plugin's tools.
+const PluginToolPrefix = "mcp__plugin_peerchirp_peerchirp"
 
-// PluginEnabled reports whether the Crewtalk plugin is installed and enabled
+// PluginEnabled reports whether the PeerChirp plugin is installed and enabled
 // in the user's Claude Code settings.
 func PluginEnabled() bool {
 	b, err := os.ReadFile(filepath.Join(ConfigDir(), "plugins", "installed_plugins.json"))
@@ -1062,7 +1062,7 @@ func PluginEnabled() bool {
 	return json.Unmarshal(s, &set) == nil && set.Enabled[PluginID]
 }
 
-// PluginFilesPresent reports whether Claude Code's copy of the Crewtalk
+// PluginFilesPresent reports whether Claude Code's copy of the PeerChirp
 // plugin is still on disk, so an install whose cached files were removed
 // (by an update or a cleanup) can be repaired.
 func PluginFilesPresent() bool {
@@ -1089,7 +1089,7 @@ func PluginFilesPresent() bool {
 // OpenHints implements adapter.Opener. Claude Code finds a session by the
 // folder it ran in. The Claude desktop app lists only the sessions it
 // started or that ran in an interactive terminal, not those started with
-// claude -p, as Crewtalk starts new ones; its claude://resume link imports
+// claude -p, as PeerChirp starts new ones; its claude://resume link imports
 // any of them by id into its Code tab, which keeps it from then on.
 func (a *Adapter) OpenHints(si protocol.SessionInfo) []protocol.OpenHint {
 	where := "terminal"

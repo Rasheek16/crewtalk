@@ -1,4 +1,4 @@
-// Package mcp is Crewtalk's stdio MCP server. Each agent session launches its
+// Package mcp is PeerChirp's stdio MCP server. Each agent session launches its
 // own instance; the instance establishes the caller's identity from the
 // runtime environment and forwards tool calls to the local daemon.
 package mcp
@@ -13,9 +13,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Rasheek16/crewtalk/internal/client"
-	"github.com/Rasheek16/crewtalk/internal/guide"
-	"github.com/Rasheek16/crewtalk/internal/protocol"
+	"github.com/Rasheek16/peerchirp/internal/client"
+	"github.com/Rasheek16/peerchirp/internal/guide"
+	"github.com/Rasheek16/peerchirp/internal/protocol"
 )
 
 // Instructions are sent to the agent in the MCP initialize result.
@@ -85,7 +85,7 @@ func (s *server) handle(id json.RawMessage, method string, params json.RawMessag
 		s.result(id, map[string]any{
 			"protocolVersion": version,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
-			"serverInfo":      map[string]any{"name": "crewtalk", "version": "0.1.6"},
+			"serverInfo":      map[string]any{"name": "peerchirp", "version": "0.2.0"},
 			"instructions":    Instructions,
 		})
 	case "ping":
@@ -122,7 +122,7 @@ func (s *server) call(id json.RawMessage, params json.RawMessage) {
 		s.rpcError(id, -32602, "invalid params")
 		return
 	}
-	if path := os.Getenv("CREWTALK_MCP_DEBUG"); path != "" {
+	if path := os.Getenv("PEERCHIRP_MCP_DEBUG"); path != "" {
 		if f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
 			fmt.Fprintf(f, "%s tool=%s meta=%s\n", time.Now().UTC().Format(time.RFC3339), p.Name, string(p.Meta))
 			f.Close()
@@ -158,9 +158,9 @@ func (s *server) call(id json.RawMessage, params json.RawMessage) {
 	s.result(id, res)
 }
 
-// CallTool runs one Crewtalk tool for a caller and returns its result as
+// CallTool runs one PeerChirp tool for a caller and returns its result as
 // indented JSON text, plus the object form when the result is an object.
-// The MCP server and `crewtalk tool` (used by the Hermes plugin) share it.
+// The MCP server and `peerchirp tool` (used by the Hermes plugin) share it.
 func CallTool(ctx context.Context, name string, args json.RawMessage, caller protocol.Caller) (string, map[string]any, error) {
 	tool, ok := toolByName(name)
 	if !ok {
@@ -239,7 +239,7 @@ func (s *server) toolError(id json.RawMessage, err error) {
 	s.result(id, map[string]any{"isError": true, "content": []any{map[string]any{"type": "text", "text": string(b)}}})
 }
 
-// Debug writes the detected caller to stderr (used by `crewtalk mcp --whoami`).
+// Debug writes the detected caller to stderr (used by `peerchirp mcp --whoami`).
 func Debug() {
 	c := client.DetectCaller()
 	b, _ := json.MarshalIndent(map[string]any{"provider": c.Provider, "session": c.Session, "agent_pid": c.AgentPID, "has_launch_token": c.LaunchToken != "", "source": c.Source}, "", "  ")

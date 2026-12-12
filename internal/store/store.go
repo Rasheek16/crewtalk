@@ -1,4 +1,4 @@
-// Package store is Crewtalk's durable SQLite store: the session registry, the
+// Package store is PeerChirp's durable SQLite store: the session registry, the
 // message queue, launch tokens and the per-message audit trail. Conversation
 // histories are never copied here; they stay with the native agent.
 package store
@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Rasheek16/crewtalk/internal/protocol"
+	"github.com/Rasheek16/peerchirp/internal/protocol"
 	_ "modernc.org/sqlite"
 )
 
@@ -187,7 +187,7 @@ func HashToken(tok string) string {
 // UpsertSession inserts or refreshes a session record. Lease and pid fields
 // are not touched by discovery.
 func (s *Store) UpsertSession(si protocol.SessionInfo) error {
-	// Merge metadata so discovery refreshes never drop what Crewtalk recorded
+	// Merge metadata so discovery refreshes never drop what PeerChirp recorded
 	// (such as the mode a session was created with).
 	merged := map[string]any{}
 	var existing string
@@ -221,7 +221,7 @@ func (s *Store) UpsertSession(si protocol.SessionInfo) error {
 }
 
 // SetSessionMeta records one metadata key for a session, adding the session
-// if Crewtalk has not recorded it yet.
+// if PeerChirp has not recorded it yet.
 func (s *Store) SetSessionMeta(uid, provider, nativeID, key string, value any) error {
 	merged := map[string]any{}
 	var existing string
@@ -235,7 +235,7 @@ func (s *Store) SetSessionMeta(uid, provider, nativeID, key string, value any) e
 	return err
 }
 
-// SessionMeta returns one metadata key Crewtalk recorded for a session.
+// SessionMeta returns one metadata key PeerChirp recorded for a session.
 func (s *Store) SessionMeta(uid, key string) (any, bool) {
 	var existing string
 	if err := s.db.QueryRow(`SELECT meta FROM sessions WHERE uid=?`, uid).Scan(&existing); err != nil {
@@ -837,7 +837,7 @@ func (s *Store) Events(msgID string) ([]protocol.Event, error) {
 
 // ---------- launch tokens ----------
 
-// AddLaunch records a launch token (stored hashed) for a Crewtalk-started process.
+// AddLaunch records a launch token (stored hashed) for a PeerChirp-started process.
 func (s *Store) AddLaunch(token, provider, sessionUID, msgID string) error {
 	_, err := s.db.Exec(`INSERT INTO launches(token_hash, provider, session_uid, message_id, created_at) VALUES(?,?,?,?,?)`, HashToken(token), provider, sessionUID, msgID, now())
 	return err

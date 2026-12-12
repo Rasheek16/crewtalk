@@ -7,18 +7,18 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/Rasheek16/crewtalk/internal/protocol"
+	"github.com/Rasheek16/peerchirp/internal/protocol"
 )
 
-// NoticeProvider is the sender address of notices Crewtalk itself writes, such
+// NoticeProvider is the sender address of notices PeerChirp itself writes, such
 // as "your message could not be delivered". Nothing can be sent to it.
-const NoticeProvider = "crewtalk"
+const NoticeProvider = "peerchirp"
 
 func noticeAddress() protocol.Address {
 	return protocol.Address{Provider: NoticeProvider, Session: "notice"}
 }
 
-// IsNotice reports whether a message is a notice written by Crewtalk.
+// IsNotice reports whether a message is a notice written by PeerChirp.
 func IsNotice(m protocol.Message) bool { return m.From.Provider == NoticeProvider }
 
 // noticeFailure tells the sender that its message will not be answered
@@ -30,18 +30,18 @@ func (d *Daemon) noticeFailure(m protocol.Message, reason string) {
 	if !ok {
 		cur = m
 	}
-	// Only requests need an answer, and Crewtalk's own messages never get a
+	// Only requests need an answer, and PeerChirp's own messages never get a
 	// notice about themselves.
 	if cur.ParentID != "" || IsNotice(cur) || strings.HasPrefix(cur.IdempotencyKey, "final:") || d.answered(cur) {
 		return
 	}
 	who := agentName(cur.To.Provider)
-	text := fmt.Sprintf("Crewtalk could not get an answer to your message %s: %s did not complete it.\nReason: %s\n\nTell your user if it matters, or send it again differently (the Crewtalk `get_agent_capabilities` tool lists the options %s accepts). Do not reply to this notice.",
+	text := fmt.Sprintf("PeerChirp could not get an answer to your message %s: %s did not complete it.\nReason: %s\n\nTell your user if it matters, or send it again differently (the PeerChirp `get_agent_capabilities` tool lists the options %s accepts). Do not reply to this notice.",
 		cur.ID, who, plainError(reason), who)
 	d.addNotice(cur, noticeAddress(), text, "notice:"+cur.ID)
 }
 
-// answerIfSilent runs after a turn Crewtalk drove to completion. When the
+// answerIfSilent runs after a turn PeerChirp drove to completion. When the
 // recipient ended its turn without answering a request, its last message is
 // sent back as the answer, so the sender is never left waiting. Answers to
 // answers are left alone: not replying to them is correct.
@@ -68,7 +68,7 @@ func (d *Daemon) answerIfSilent(m protocol.Message, finalText, recipient string)
 	if len(finalText) > lim.MaxMessageBytes-200 {
 		finalText = clip(finalText, lim.MaxMessageBytes-200)
 	}
-	text := finalText + fmt.Sprintf("\n\n(Crewtalk sent this because %s ended its turn without using reply: it is that session's last message.)", agentName(from.Provider))
+	text := finalText + fmt.Sprintf("\n\n(PeerChirp sent this because %s ended its turn without using reply: it is that session's last message.)", agentName(from.Provider))
 	d.addNotice(cur, from, text, "final:"+cur.ID)
 }
 
@@ -122,7 +122,7 @@ func (d *Daemon) addNotice(m protocol.Message, from protocol.Address, text, idem
 	if err != nil || dup {
 		return
 	}
-	d.store.AddEvent(stored.ID, "accepted", "from "+from.UID()+" to "+m.From.UID()+" (written by Crewtalk about "+m.ID+")")
+	d.store.AddEvent(stored.ID, "accepted", "from "+from.UID()+" to "+m.From.UID()+" (written by PeerChirp about "+m.ID+")")
 	d.store.AddEvent(m.ID, "sender_told", "sent "+stored.ID+" to "+m.From.UID())
 	d.log.Printf("message %s: told the sender %s (%s)", m.ID, m.From.UID(), stored.ID)
 	if m.From.Provider == OperatorProvider {

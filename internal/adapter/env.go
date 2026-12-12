@@ -7,7 +7,7 @@ import (
 
 // The variables an agent sets for its own running session, so that the
 // programs it starts (its tools, hooks and MCP servers) know which session
-// they belong to. Crewtalk's daemon is started by whichever of those
+// they belong to. PeerChirp's daemon is started by whichever of those
 // programs needs it first, so it would pass them on to every agent it runs:
 // a Claude Code session started for Codex would then claim to be that
 // Claude Code window (its entrypoint, session id, messaging socket and
@@ -32,7 +32,9 @@ var (
 		"ANTIGRAVITY_TRAJECTORY_ID": true, "ANTIGRAVITY_LS_ADDRESS": true, "ANTIGRAVITY_CSRF_TOKEN": true,
 		"ANTIGRAVITY_SERVER_CSRF_TOKEN": true, "ANTIGRAVITY_AGENT": true, "ANTIGRAVITY_HUB_HTTP_PORT": true,
 		"ANTIGRAVITY_CONTROL_IN": true, "ANTIGRAVITY_CONTROL_OUT": true, "ANTIGRAVITY_PLUGIN_CLI_TOKEN": true,
-		// A Crewtalk-driven turn's own launch token and Hermes session.
+		// A PeerChirp-driven turn's own launch token and Hermes session.
+		"PEERCHIRP_LAUNCH_TOKEN": true, "PEERCHIRP_HERMES_SESSION": true,
+		// An older session may still carry these during an upgrade.
 		"CREWTALK_LAUNCH_TOKEN": true, "CREWTALK_HERMES_SESSION": true,
 	}
 	sessionVarPrefixes = []string{

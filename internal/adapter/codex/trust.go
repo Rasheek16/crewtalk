@@ -21,11 +21,11 @@ type pluginHook struct {
 	TrustStatus string `json:"trustStatus"`
 }
 
-// TrustPluginHooks marks the Crewtalk plugin's hooks trusted in Codex, so
+// TrustPluginHooks marks the PeerChirp plugin's hooks trusted in Codex, so
 // Codex runs them without first asking the person to review them. It goes
 // through Codex's own app-server (hooks/list, then config/batchWrite), which
 // records the trust in the user's config.toml exactly as Codex's review
-// screen does. Only hooks of the Crewtalk plugin whose command runs selfExe
+// screen does. Only hooks of the PeerChirp plugin whose command runs selfExe
 // are trusted; a hook the person turned off stays off. It returns how many
 // hooks it trusted.
 func TrustPluginHooks(ctx context.Context, selfExe string) (int, error) {
@@ -65,7 +65,7 @@ func TrustPluginHooks(ctx context.Context, selfExe string) (int, error) {
 	return len(edits), nil
 }
 
-// UntrustedPluginHooks lists the Crewtalk hooks Codex would ask the person
+// UntrustedPluginHooks lists the PeerChirp hooks Codex would ask the person
 // to review before running.
 func UntrustedPluginHooks(ctx context.Context, selfExe string) ([]string, error) {
 	exe, err := Executable()
@@ -119,8 +119,8 @@ func listPluginHooks(ctx context.Context, c *rpcClient, cwd string) ([]pluginHoo
 	return out, nil
 }
 
-// ours reports whether a hook is the Crewtalk plugin's and runs this
-// Crewtalk binary, so a plugin cache someone else changed is never trusted.
+// ours reports whether a hook is the PeerChirp plugin's and runs this
+// PeerChirp binary, so a plugin cache someone else changed is never trusted.
 func ours(h pluginHook, selfExe string) bool {
 	if h.PluginID != PluginID || selfExe == "" {
 		return false

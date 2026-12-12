@@ -1,7 +1,7 @@
 // Package codex integrates OpenAI Codex through its native app-server
 // JSON-RPC protocol (`codex app-server`): thread/list and thread/read for
 // discovery and history, thread/start, thread/resume and turn/start for
-// turns, turn/steer for active turns Crewtalk drives, and Codex hooks (handled
+// turns, turn/steer for active turns PeerChirp drives, and Codex hooks (handled
 // by the generic pickup path) for sessions open in another Codex process.
 package codex
 
@@ -22,10 +22,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Rasheek16/crewtalk/internal/adapter"
-	"github.com/Rasheek16/crewtalk/internal/config"
-	"github.com/Rasheek16/crewtalk/internal/protocol"
-	"github.com/Rasheek16/crewtalk/internal/sysx"
+	"github.com/Rasheek16/peerchirp/internal/adapter"
+	"github.com/Rasheek16/peerchirp/internal/config"
+	"github.com/Rasheek16/peerchirp/internal/protocol"
+	"github.com/Rasheek16/peerchirp/internal/sysx"
 )
 
 // Adapter is the Codex adapter.
@@ -97,7 +97,7 @@ func (a *Adapter) resolve(cfg *config.Config) (string, error) {
 }
 
 // Places are where Codex may be installed outside PATH, in the order
-// Crewtalk tries them: the standalone installer's folder, the Codex app,
+// PeerChirp tries them: the standalone installer's folder, the Codex app,
 // and the copy each VS Code-based editor's Codex extension bundles. They
 // all keep their settings, plugins and threads in the same folder
 // (CODEX_HOME), so one plugin install serves them all.
@@ -198,7 +198,7 @@ func (a *Adapter) Close() {
 
 // declineAll answers every server-initiated request without granting
 // anything: approvals are declined, user-input requests get no answers.
-// Crewtalk never approves on a human's behalf.
+// PeerChirp never approves on a human's behalf.
 func declineAll(onApproval func(string)) func(string, json.RawMessage) (any, *rpcError) {
 	return func(method string, params json.RawMessage) (any, *rpcError) {
 		switch method {
@@ -221,9 +221,9 @@ func declineAll(onApproval func(string)) func(string, json.RawMessage) (any, *rp
 			if onApproval != nil {
 				onApproval(method)
 			}
-			return nil, &rpcError{Code: -32000, Message: "no human is available to approve this request; declined by Crewtalk"}
+			return nil, &rpcError{Code: -32000, Message: "no human is available to approve this request; declined by PeerChirp"}
 		}
-		return nil, &rpcError{Code: -32601, Message: "Crewtalk does not handle " + method}
+		return nil, &rpcError{Code: -32601, Message: "PeerChirp does not handle " + method}
 	}
 }
 
@@ -246,10 +246,10 @@ func (a *Adapter) Detect(ctx context.Context, cfg config.Config) adapter.Report 
 		},
 		Notes: []string{
 			"Discovery, history, new threads and resumption use the native app-server protocol (thread/list, thread/read, thread/start, thread/resume, turn/start).",
-			"A private app-server cannot see threads loaded by another Codex process. Open-session state comes from Codex hooks (installed with `crewtalk install codex`); without them, an open Codex TUI looks dormant to Crewtalk.",
-			"An open, idle Codex window is woken with `codex queue`, which it runs as its next turn; Crewtalk does this only when the window's hooks report it open and idle.",
-			"turn/steer is used only for turns Crewtalk itself is driving.",
-			"Approval requests raised during Crewtalk-driven turns are declined, never approved.",
+			"A private app-server cannot see threads loaded by another Codex process. Open-session state comes from Codex hooks (installed with `peerchirp install codex`); without them, an open Codex TUI looks dormant to PeerChirp.",
+			"An open, idle Codex window is woken with `codex queue`, which it runs as its next turn; PeerChirp does this only when the window's hooks report it open and idle.",
+			"turn/steer is used only for turns PeerChirp itself is driving.",
+			"Approval requests raised during PeerChirp-driven turns are declined, never approved.",
 		},
 	}
 	exe, err := a.resolve(&cfg)
@@ -297,7 +297,7 @@ func (a *Adapter) Detect(ctx context.Context, cfg config.Config) adapter.Report 
 				offered = offered || m.ID == def
 			}
 			if !offered {
-				r.Notes = append(r.Notes, fmt.Sprintf("Codex's configured default model %q is not offered to this account (model/list); new sessions Crewtalk starts without a model use Codex's default model instead", def))
+				r.Notes = append(r.Notes, fmt.Sprintf("Codex's configured default model %q is not offered to this account (model/list); new sessions PeerChirp starts without a model use Codex's default model instead", def))
 			}
 		}
 	} else {
@@ -709,7 +709,7 @@ func (a *Adapter) LiveState(ctx context.Context, nativeID string) (protocol.Sess
 	_, driving := a.active[nativeID]
 	a.mu.Unlock()
 	if driving {
-		return protocol.SessionRunning, "turn driven by Crewtalk", 0, nil
+		return protocol.SessionRunning, "turn driven by PeerChirp", 0, nil
 	}
 	if _, err := a.read(ctx, nativeID, false); err != nil {
 		if errors.Is(err, adapter.ErrNotFound) {
@@ -722,12 +722,12 @@ func (a *Adapter) LiveState(ctx context.Context, nativeID string) (protocol.Sess
 		// hooks report, if they run in that window.
 		return protocol.SessionIdle, "open in a Codex window (it holds the thread)", 0, nil
 	}
-	return protocol.SessionDormant, "not loaded by any app-server visible to Crewtalk", 0, nil
+	return protocol.SessionDormant, "not loaded by any app-server visible to PeerChirp", 0, nil
 }
 
 // heldOpen reports whether a Codex process has the thread loaded: it keeps
 // thread-writer-locks/<id>.lock open while it does (the desktop app until it
-// quits). Crewtalk only asks the system which processes have the file open;
+// quits). PeerChirp only asks the system which processes have the file open;
 // it never takes the lock, which would stop Codex from opening the thread.
 func heldOpen(nativeID string) bool {
 	pids, err := sysx.Holders(filepath.Join(Home(), "thread-writer-locks", nativeID+".lock"))
@@ -792,27 +792,27 @@ func (a *Adapter) ValidateNew(ctx context.Context, spec *protocol.NewSessionSpec
 		}
 	}
 	for k := range spec.Options {
-		return protocol.Errorf(protocol.CodeInvalidOption, "Codex has no Crewtalk-exposed option %q", k)
+		return protocol.Errorf(protocol.CodeInvalidOption, "Codex has no PeerChirp-exposed option %q", k)
 	}
 	return nil
 }
 
 // ---------- turns ----------
 
-// MCPOverrides returns -c overrides that wire Crewtalk's MCP server into a
-// Crewtalk-launched app-server with a launch token. With trust, Crewtalk's own
+// MCPOverrides returns -c overrides that wire PeerChirp's MCP server into a
+// PeerChirp-launched app-server with a launch token. With trust, PeerChirp's own
 // tools run without an approval step: no person is there to approve, and
 // Codex's automatic reviewer otherwise refuses a reply because the request
 // came from another agent. Every other tool keeps Codex's approvals.
 func MCPOverrides(exe, home, token string, trust bool) []string {
 	o := []string{
-		"mcp_servers.crewtalk.command=" + tomlString(filepath.ToSlash(exe)),
-		`mcp_servers.crewtalk.args=["mcp"]`,
-		"mcp_servers.crewtalk.env.CREWTALK_LAUNCH_TOKEN=" + tomlString(token),
-		"mcp_servers.crewtalk.env.CREWTALK_HOME=" + tomlString(filepath.ToSlash(home)),
+		"mcp_servers.peerchirp.command=" + tomlString(filepath.ToSlash(exe)),
+		`mcp_servers.peerchirp.args=["mcp"]`,
+		"mcp_servers.peerchirp.env.PEERCHIRP_LAUNCH_TOKEN=" + tomlString(token),
+		"mcp_servers.peerchirp.env.PEERCHIRP_HOME=" + tomlString(filepath.ToSlash(home)),
 	}
 	if trust {
-		o = append(o, `mcp_servers.crewtalk.default_tools_approval_mode="approve"`)
+		o = append(o, `mcp_servers.peerchirp.default_tools_approval_mode="approve"`)
 	}
 	return o
 }
@@ -840,8 +840,8 @@ func (a *Adapter) RunTurn(ctx context.Context, req adapter.TurnRequest, obs adap
 			obs.Approval(m)
 		}
 	}
-	overrides := MCPOverrides(req.CrewtalkExe, req.CrewtalkHome, req.LaunchToken, req.TrustCrewtalkTools)
-	env := []string{"CREWTALK_HOME=" + req.CrewtalkHome, "CREWTALK_LAUNCH_TOKEN=" + req.LaunchToken}
+	overrides := MCPOverrides(req.PeerChirpExe, req.PeerChirpHome, req.LaunchToken, req.TrustPeerChirpTools)
+	env := []string{"PEERCHIRP_HOME=" + req.PeerChirpHome, "PEERCHIRP_LAUNCH_TOKEN=" + req.LaunchToken}
 	c, err := startAppServer(tctx, exe, req.Cwd, overrides, env, declineAll(onApproval))
 	if err != nil {
 		res.Err = err
@@ -907,9 +907,9 @@ func (a *Adapter) RunTurn(ctx context.Context, req adapter.TurnRequest, obs adap
 				sandbox = lastSandbox(*t.Path)
 			}
 		}
-		// Crewtalk always states the sandbox explicitly: the thread's own last
+		// PeerChirp always states the sandbox explicitly: the thread's own last
 		// sandbox, capped at workspace-write, or read-only when unknown. It
-		// never lets a Crewtalk-driven turn inherit full access.
+		// never lets a PeerChirp-driven turn inherit full access.
 		if sandbox == "" {
 			sandbox = "read-only"
 		}
@@ -1036,13 +1036,13 @@ func (a *Adapter) Steer(ctx context.Context, nativeID, prompt string) (bool, err
 	return true, nil
 }
 
-// Executable returns the Codex CLI Crewtalk uses.
+// Executable returns the Codex CLI PeerChirp uses.
 func Executable() (string, error) { return New().resolve(nil) }
 
-// PluginID is the Crewtalk plugin's id in Codex.
-const PluginID = "crewtalk@crewtalk"
+// PluginID is the PeerChirp plugin's id in Codex.
+const PluginID = "peerchirp@peerchirp"
 
-// PluginEnabled reports whether config.toml enables the Crewtalk plugin.
+// PluginEnabled reports whether config.toml enables the PeerChirp plugin.
 func PluginEnabled() bool {
 	b, err := os.ReadFile(filepath.Join(Home(), "config.toml"))
 	if err != nil {
@@ -1078,7 +1078,7 @@ func Home() string {
 const maxQueueBytes = 24 * 1024
 
 // RingsDoorbell implements adapter.Doorbell: Codex shows a queued message
-// as the person's own, so Crewtalk queues a one-line notice and the session
+// as the person's own, so PeerChirp queues a one-line notice and the session
 // gets the message through its hooks or its inbox.
 func (a *Adapter) RingsDoorbell() bool { return true }
 
@@ -1107,7 +1107,7 @@ func (a *Adapter) Wake(ctx context.Context, nativeID, prompt string) (string, er
 	return "codex queue: " + clip(strings.TrimSpace(string(out)), 200), nil
 }
 
-// PluginFilesPresent reports whether Codex's copy of the Crewtalk plugin is
+// PluginFilesPresent reports whether Codex's copy of the PeerChirp plugin is
 // still on disk, so an install whose cached files were removed (by an
 // update or a cleanup) can be repaired.
 func PluginFilesPresent() bool {

@@ -8,7 +8,7 @@ import (
 )
 
 func TestClaudeReplyRuleKeepsTheUsersSettings(t *testing.T) {
-	t.Setenv("CREWTALK_HOME", t.TempDir())
+	t.Setenv("PEERCHIRP_HOME", t.TempDir())
 	path := filepath.Join(t.TempDir(), "settings.json")
 	before := "{\n  \"model\": \"opus\",\n  \"permissions\": {\n    \"deny\": [\n      \"Bash(rm -rf <dir> && echo)\"\n    ],\n    \"allow\": [\n      \"Bash(npm test)\"\n    ],\n    \"defaultMode\": \"auto\"\n  },\n  \"theme\": \"dark\"\n}\n"
 	if err := os.WriteFile(path, []byte(before), 0o600); err != nil {
@@ -39,7 +39,7 @@ func TestClaudeReplyRuleKeepsTheUsersSettings(t *testing.T) {
 }
 
 func TestClaudeReplyRuleOnAFileWithoutPermissions(t *testing.T) {
-	t.Setenv("CREWTALK_HOME", t.TempDir())
+	t.Setenv("PEERCHIRP_HOME", t.TempDir())
 	dir := t.TempDir()
 	path := filepath.Join(dir, "settings.json")
 	if err := allowClaudeReply(path); err != nil { // no file yet
@@ -76,7 +76,7 @@ func TestClaudeReplyRuleOnAFileWithoutPermissions(t *testing.T) {
 }
 
 func TestClaudeReplyRuleLeavesBrokenSettingsAlone(t *testing.T) {
-	t.Setenv("CREWTALK_HOME", t.TempDir())
+	t.Setenv("PEERCHIRP_HOME", t.TempDir())
 	for _, body := range []string{`{"model": "opus",`, `[1,2]`, `{"permissions": "ask"}`, `{"permissions": {"allow": "x"}}`, `{"a":1} {"b":2}`} {
 		path := filepath.Join(t.TempDir(), "settings.json")
 		os.WriteFile(path, []byte(body), 0o600)

@@ -17,14 +17,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Rasheek16/crewtalk/internal/adapter"
-	"github.com/Rasheek16/crewtalk/internal/sysx"
+	"github.com/Rasheek16/peerchirp/internal/adapter"
+	"github.com/Rasheek16/peerchirp/internal/sysx"
 )
 
-// Home is Antigravity's data directory (~/.gemini/antigravity). Crewtalk's
-// tests point CREWTALK_ANTIGRAVITY_HOME elsewhere.
+// Home is Antigravity's data directory (~/.gemini/antigravity). PeerChirp's
+// tests point PEERCHIRP_ANTIGRAVITY_HOME elsewhere.
 func Home() string {
-	if h := os.Getenv("CREWTALK_ANTIGRAVITY_HOME"); h != "" {
+	if h := os.Getenv("PEERCHIRP_ANTIGRAVITY_HOME"); h != "" {
 		return h
 	}
 	return sysx.HomeFile(".gemini", "antigravity")
@@ -33,7 +33,7 @@ func Home() string {
 // ConfigDir is Antigravity's global customization root (~/.gemini/config),
 // where it discovers plugins and keeps its settings.
 func ConfigDir() string {
-	if h := os.Getenv("CREWTALK_ANTIGRAVITY_CONFIG"); h != "" {
+	if h := os.Getenv("PEERCHIRP_ANTIGRAVITY_CONFIG"); h != "" {
 		return h
 	}
 	return sysx.HomeFile(".gemini", "config")
@@ -41,7 +41,7 @@ func ConfigDir() string {
 
 // server is the running Antigravity language server, as it describes itself
 // in daemon/hub_<port>.json. The CSRF token authenticates local callers;
-// Crewtalk never writes it anywhere.
+// PeerChirp never writes it anywhere.
 type server struct {
 	PID      int    `json:"pid"`
 	HTTPPort int    `json:"httpPort"`

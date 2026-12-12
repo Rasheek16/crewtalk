@@ -18,7 +18,7 @@ type fakeAgents struct {
 	trusts    int
 	failNext  map[string]bool
 	trustedBy string
-	// Codex's config.toml: whether Crewtalk's hook trust is missing there,
+	// Codex's config.toml: whether PeerChirp's hook trust is missing there,
 	// and the file's stamp.
 	trustMissing bool
 	configStamp  string
@@ -26,7 +26,7 @@ type fakeAgents struct {
 
 func newFake(t *testing.T) *fakeAgents {
 	t.Helper()
-	t.Setenv("CREWTALK_HOME", t.TempDir())
+	t.Setenv("PEERCHIRP_HOME", t.TempDir())
 	f := &fakeAgents{exe: map[string]string{}, on: map[string]bool{}, onDisk: map[string]bool{}, installs: map[string]int{}, failNext: map[string]bool{}}
 	saved := []any{findAgent, isInstalled, isOnDisk, installAgent, trustHooks, codexTrust}
 	t.Cleanup(func() {
@@ -103,7 +103,7 @@ func ensure(t *testing.T, exe string, force bool) map[string]string {
 
 func TestEnsureSetsUpAnAgentInstalledLater(t *testing.T) {
 	f := newFake(t)
-	exe := `C:\Crewtalk\crewtalk.exe`
+	exe := `C:\PeerChirp\peerchirp.exe`
 	f.program(t, "claude")
 	got := ensure(t, exe, true)
 	if got["claude"] != "installed" || got["codex"] != "not found" {
@@ -126,18 +126,18 @@ func TestEnsureSetsUpAnAgentInstalledLater(t *testing.T) {
 	}
 }
 
-func TestEnsureRefreshesPluginsWhenCrewtalkMoves(t *testing.T) {
+func TestEnsureRefreshesPluginsWhenPeerChirpMoves(t *testing.T) {
 	f := newFake(t)
 	f.program(t, "claude")
-	ensure(t, `C:\old\crewtalk.exe`, true)
-	if got := ensure(t, `C:\new\crewtalk.exe`, false); got["claude"] != "refreshed" || f.installs["claude"] != 2 {
+	ensure(t, `C:\old\peerchirp.exe`, true)
+	if got := ensure(t, `C:\new\peerchirp.exe`, false); got["claude"] != "refreshed" || f.installs["claude"] != 2 {
 		t.Fatalf("plugin not refreshed: %v", got)
 	}
 }
 
 func TestEnsureRepairsAPluginAnAgentUpdateDropped(t *testing.T) {
 	f := newFake(t)
-	exe := `C:\Crewtalk\crewtalk.exe`
+	exe := `C:\PeerChirp\peerchirp.exe`
 	p := f.program(t, "codex")
 	ensure(t, exe, true)
 	update(t, p)
@@ -155,7 +155,7 @@ func TestEnsureRepairsAPluginAnAgentUpdateDropped(t *testing.T) {
 
 func TestEnsureLeavesAPluginThePersonRemovedAlone(t *testing.T) {
 	f := newFake(t)
-	exe := `C:\Crewtalk\crewtalk.exe`
+	exe := `C:\PeerChirp\peerchirp.exe`
 	p := f.program(t, "claude")
 	ensure(t, exe, true)
 	f.on["claude"] = false // turned off in Claude Code's /plugin menu
@@ -178,7 +178,7 @@ func TestEnsureLeavesAPluginThePersonRemovedAlone(t *testing.T) {
 
 func TestEnsureRespectsUninstall(t *testing.T) {
 	f := newFake(t)
-	exe := `C:\Crewtalk\crewtalk.exe`
+	exe := `C:\PeerChirp\peerchirp.exe`
 	f.program(t, "hermes")
 	ensure(t, exe, true)
 	f.on["hermes"], f.onDisk["hermes"] = false, false
@@ -192,7 +192,7 @@ func TestEnsureRespectsUninstall(t *testing.T) {
 
 func TestEnsureRetriesAFailureLater(t *testing.T) {
 	f := newFake(t)
-	exe := `C:\Crewtalk\crewtalk.exe`
+	exe := `C:\PeerChirp\peerchirp.exe`
 	f.program(t, "claude")
 	f.failNext["claude"] = true
 	out, _ := Ensure(context.Background(), exe, false)
@@ -218,11 +218,11 @@ func TestEnsureIsSerialised(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Ensure(context.Background(), "crewtalk", false); !errors.Is(err, ErrBusy) {
+	if _, err := Ensure(context.Background(), "peerchirp", false); !errors.Is(err, ErrBusy) {
 		t.Fatalf("second setup ran while the first held the lock: %v", err)
 	}
 	unlock()
-	if _, err := Ensure(context.Background(), "crewtalk", false); err != nil {
+	if _, err := Ensure(context.Background(), "peerchirp", false); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -243,11 +243,11 @@ func TestOrigin(t *testing.T) {
 	}
 }
 
-// Something rewrote Codex's settings without Crewtalk's hook trust: the next
+// Something rewrote Codex's settings without PeerChirp's hook trust: the next
 // check trusts the hooks again, once per change of the file.
 func TestEnsureRestoresCodexHookTrustThatWentMissing(t *testing.T) {
 	f := newFake(t)
-	exe := `C:\Crewtalk\crewtalk.exe`
+	exe := `C:\PeerChirp\peerchirp.exe`
 	f.program(t, "codex")
 	f.configStamp = "after setup"
 	ensure(t, exe, true)

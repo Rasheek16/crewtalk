@@ -1,0 +1,24 @@
+name: peerchirp
+version: 0.2.0
+description: "Talk to other AI agent sessions on this computer: ask Claude Code, Codex, Hermes or Antigravity, hand work off, and get replies back in this session."
+author: "PeerChirp contributors"
+provides_tools:
+  - peerchirp_whoami
+  - peerchirp_list_agents
+  - peerchirp_get_agent_capabilities
+  - peerchirp_list_sessions
+  - peerchirp_search_sessions
+  - peerchirp_get_session
+  - peerchirp_get_session_history
+  - peerchirp_send_message
+  - peerchirp_reply
+  - peerchirp_get_inbox
+  - peerchirp_get_message_status
+  - peerchirp_get_conversation
+  - peerchirp_wait_for_messages
+  - peerchirp_cancel_message
+hooks:
+  - on_session_start
+  - pre_llm_call
+  - on_session_end
+  - on_session_finalize

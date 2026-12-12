@@ -6,7 +6,7 @@ import (
 	"os/exec"
 	"testing"
 
-	"github.com/Rasheek16/crewtalk/internal/protocol"
+	"github.com/Rasheek16/peerchirp/internal/protocol"
 )
 
 // A provider that only guesses a session may be open (Hermes, from other

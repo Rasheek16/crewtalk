@@ -8,16 +8,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Rasheek16/crewtalk/internal/adapter"
-	"github.com/Rasheek16/crewtalk/internal/protocol"
+	"github.com/Rasheek16/peerchirp/internal/adapter"
+	"github.com/Rasheek16/peerchirp/internal/protocol"
 )
 
 func TestFolderName(t *testing.T) {
 	for in, want := range map[string]string{
-		"Crewtalk handshake from Claude Code": "crewtalk-handshake-from-claude-code",
-		"  Ask: what's next?? ":               "ask-what-s-next",
-		"":                                    "crewtalk",
-		"日本語":                                 "crewtalk",
+		"PeerChirp handshake from Claude Code": "peerchirp-handshake-from-claude-code",
+		"  Ask: what's next?? ":                "ask-what-s-next",
+		"":                                     "peerchirp",
+		"日本語":                                  "peerchirp",
 		"Review the parser, the lexer and the code generator today": "review-the-parser-the-lexer-and-the-code",
 	} {
 		if got := folderName(in); got != want {
@@ -31,7 +31,7 @@ func TestChatsFolder(t *testing.T) {
 	for _, p := range []string{
 		`C:\Users\x\Documents\Codex\2026-08-22\install-the-router`,
 		`\\?\C:\Users\x\Documents\Codex\2026-06-18\hi`,
-		`/Users/x/Documents/Codex/2026-12-11-crewtalk`,
+		`/Users/x/Documents/Codex/2026-12-11-peerchirp`,
 	} {
 		if !chatsFolder.MatchString(p) {
 			t.Errorf("%s is a Chats folder", p)
@@ -55,15 +55,15 @@ func TestProjectlessFolder(t *testing.T) {
 	documentsDir = func() string { return docs }
 	t.Cleanup(func() { documentsDir = old })
 	a := New()
-	first, err := a.ProjectlessFolder("Crewtalk handshake")
+	first, err := a.ProjectlessFolder("PeerChirp handshake")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := filepath.Join(docs, "Codex", time.Now().Format("2006-01-02"), "crewtalk-handshake")
+	want := filepath.Join(docs, "Codex", time.Now().Format("2006-01-02"), "peerchirp-handshake")
 	if first != want {
 		t.Fatalf("got %s, want %s", first, want)
 	}
-	second, err := a.ProjectlessFolder("Crewtalk handshake")
+	second, err := a.ProjectlessFolder("PeerChirp handshake")
 	if err != nil || second != want+"-2" {
 		t.Fatalf("second: %s, %v", second, err)
 	}

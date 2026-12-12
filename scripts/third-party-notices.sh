@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Writes THIRD_PARTY_NOTICES.txt: the license text of every module compiled
-# into the crewtalk binary. Release archives must include it.
+# into the peerchirp binary. Release archives must include it.
 #
 # Usage: scripts/third-party-notices.sh [output file]
 set -euo pipefail
@@ -9,7 +9,7 @@ out="${1:-THIRD_PARTY_NOTICES.txt}"
 cd "$(dirname "$0")/.."
 
 {
-  echo "Crewtalk includes the following third-party software."
+  echo "PeerChirp includes the following third-party software."
   echo "Each component is listed with its license, as distributed by its authors."
   echo
   echo "================================================================"
@@ -19,7 +19,7 @@ cd "$(dirname "$0")/.."
   cat "$(go env GOROOT)/LICENSE"
   for target in linux/amd64 darwin/arm64 windows/amd64; do
     GOOS="${target%/*}" GOARCH="${target#*/}" go list -deps \
-      -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}}{{end}}{{end}}' ./cmd/crewtalk
+      -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}}{{end}}{{end}}' ./cmd/peerchirp
   done | sort -u | while read -r path version; do
     dir="$(go list -m -f '{{.Dir}}' "$path")"
     echo

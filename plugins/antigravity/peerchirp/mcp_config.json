@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "peerchirp": {
+      "args": [
+        "mcp"
+      ],
+      "command": "peerchirp"
+    }
+  }
+}

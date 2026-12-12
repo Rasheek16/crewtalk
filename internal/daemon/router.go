@@ -11,10 +11,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/Rasheek16/crewtalk/internal/adapter"
-	"github.com/Rasheek16/crewtalk/internal/config"
-	"github.com/Rasheek16/crewtalk/internal/protocol"
-	"github.com/Rasheek16/crewtalk/internal/store"
+	"github.com/Rasheek16/peerchirp/internal/adapter"
+	"github.com/Rasheek16/peerchirp/internal/config"
+	"github.com/Rasheek16/peerchirp/internal/protocol"
+	"github.com/Rasheek16/peerchirp/internal/store"
 )
 
 // OperatorProvider is the pseudo-provider for the local human using the CLI.
@@ -58,7 +58,7 @@ func sanitizeID(s string) string {
 
 // resolve establishes the caller's identity from runtime evidence. The model
 // never supplies its own identity: the MCP server and hooks report what the
-// native runtime put in their environment, or a launch token Crewtalk issued.
+// native runtime put in their environment, or a launch token PeerChirp issued.
 func (d *Daemon) resolve(ctx context.Context, c protocol.Caller) (identity, error) {
 	if c.Source == "cli" {
 		uid := operatorID()
@@ -86,15 +86,15 @@ func (d *Daemon) resolve(ctx context.Context, c protocol.Caller) (identity, erro
 				prov, sess, ok = d.store.ResolveLaunch(c.LaunchToken)
 			}
 			if !ok {
-				return identity{}, protocol.Errorf(protocol.CodeIdentityRequired, "unknown or unbound Crewtalk launch token")
+				return identity{}, protocol.Errorf(protocol.CodeIdentityRequired, "unknown or unbound PeerChirp launch token")
 			}
 			uid = sess
 		}
 	}
 	source := c.Source
 	if uid != "" {
-		source = "crewtalk launch token"
-	} else if source == "crewtalk launch token" {
+		source = "peerchirp launch token"
+	} else if source == "peerchirp launch token" {
 		source = "runtime environment"
 	}
 	switch {
@@ -108,7 +108,7 @@ func (d *Daemon) resolve(ctx context.Context, c protocol.Caller) (identity, erro
 	case c.AgentPID > 0:
 		si, ok := d.store.SessionByPID(c.Provider, c.AgentPID)
 		if !ok {
-			return identity{}, protocol.Errorf(protocol.CodeIdentityRequired, "could not determine which %s session this is; install Crewtalk hooks (`crewtalk install %s`) so sessions register themselves", orDefault(c.Provider, "agent"), orDefault(c.Provider, "<agent>"))
+			return identity{}, protocol.Errorf(protocol.CodeIdentityRequired, "could not determine which %s session this is; install PeerChirp hooks (`peerchirp install %s`) so sessions register themselves", orDefault(c.Provider, "agent"), orDefault(c.Provider, "<agent>"))
 		}
 		uid = si.UID
 	default:
@@ -124,12 +124,12 @@ func (d *Daemon) resolve(ctx context.Context, c protocol.Caller) (identity, erro
 	}
 	if si.Cwd == "" && c.Cwd != "" && c.LaunchToken == "" {
 		// The agent records no directory for its sessions (Hermes): use the
-		// working directory of the process the agent started for Crewtalk.
+		// working directory of the process the agent started for PeerChirp.
 		si.Cwd = c.Cwd
 		_ = d.store.UpsertSession(si)
 	}
 	if !d.config().InWorkspace(si.Cwd) {
-		return identity{}, protocol.Errorf(protocol.CodeUnauthorized, "the calling session's directory %q is outside the folders Crewtalk is limited to (workspaces in config.json)", si.Cwd)
+		return identity{}, protocol.Errorf(protocol.CodeUnauthorized, "the calling session's directory %q is outside the folders PeerChirp is limited to (workspaces in config.json)", si.Cwd)
 	}
 	return identity{UID: uid, Addr: a, Session: si, Source: source}, nil
 }
@@ -159,7 +159,7 @@ func (d *Daemon) lookupSession(ctx context.Context, a protocol.Address) (protoco
 		_ = d.store.UpsertSession(withState(si, rec, ok))
 		return si, nil
 	}
-	// A session Crewtalk just created may not be visible to the native store
+	// A session PeerChirp just created may not be visible to the native store
 	// yet; fall back to the registry.
 	rec, _, ok, _ := d.store.GetSession(a.UID())
 	if ok {
@@ -272,7 +272,7 @@ func (d *Daemon) listSessions(ctx context.Context, c protocol.Caller, p listPara
 }
 
 // collectSessions lists the sessions of one agent (or all, when agent is
-// empty) that Crewtalk may reach, newest first, optionally only those working
+// empty) that PeerChirp may reach, newest first, optionally only those working
 // in folder cwd. errs lists agents whose discovery failed when all are asked.
 func (d *Daemon) collectSessions(ctx context.Context, agent, query, cwd string, scan int) (out []protocol.SessionInfo, errs []string, err error) {
 	cfg := d.config()
@@ -297,7 +297,7 @@ func (d *Daemon) collectSessions(ctx context.Context, agent, query, cwd string, 
 			if ok {
 				si.Managed = rec.Managed
 				// Some agents (Hermes) record no working directory; use the
-				// one Crewtalk observed when it created or heard from the session.
+				// one PeerChirp observed when it created or heard from the session.
 				if si.Cwd == "" {
 					si.Cwd = rec.Cwd
 				}
@@ -335,7 +335,7 @@ func (d *Daemon) sessionInFolder(ctx context.Context, agent, folder string, self
 	}
 	cfg := d.config()
 	if !cfg.InWorkspace(folder) {
-		return protocol.Address{}, protocol.Errorf(protocol.CodeUnauthorized, "folder %q is outside the folders Crewtalk is limited to (workspaces in config.json)", folder)
+		return protocol.Address{}, protocol.Errorf(protocol.CodeUnauthorized, "folder %q is outside the folders PeerChirp is limited to (workspaces in config.json)", folder)
 	}
 	out, _, err := d.collectSessions(ctx, agent, "", folder, cfg.Limits.SessionDiscoveryMaxRows)
 	if err != nil {
@@ -393,7 +393,7 @@ func (d *Daemon) authorizedSession(ctx context.Context, uid string) (protocol.Se
 	}
 	if !cfg.InWorkspace(si.Cwd) {
 		// Same answer as a missing session: do not reveal sessions outside
-		// the folders Crewtalk is limited to.
+		// the folders PeerChirp is limited to.
 		return protocol.SessionInfo{}, protocol.Errorf(protocol.CodeSessionNotFound, "session %s was not found", uid)
 	}
 	return si, nil
@@ -507,7 +507,7 @@ func (d *Daemon) enqueue(ctx context.Context, from identity, p SendParams, paren
 	switch {
 	case strings.TrimSpace(p.Folder) != "":
 		if strings.Contains(p.To, ":") || strings.TrimSpace(p.To) == "" {
-			return nil, protocol.Errorf(protocol.CodeInvalidOption, "with folder, to names the agent only (for example \"codex\"); Crewtalk picks its session working in that folder")
+			return nil, protocol.Errorf(protocol.CodeInvalidOption, "with folder, to names the agent only (for example \"codex\"); PeerChirp picks its session working in that folder")
 		}
 		a, err := d.sessionInFolder(ctx, p.To, strings.TrimSpace(p.Folder), from.UID)
 		if err != nil {
@@ -580,7 +580,7 @@ func (d *Daemon) enqueue(ctx context.Context, from identity, p SendParams, paren
 		}
 		pol, _ := cfg.ProviderPolicy(to.Provider)
 		if !pol.Enabled {
-			return nil, protocol.Errorf(protocol.CodeProviderUnavailable, "provider %q is disabled in the Crewtalk configuration", to.Provider)
+			return nil, protocol.Errorf(protocol.CodeProviderUnavailable, "provider %q is disabled in the PeerChirp configuration", to.Provider)
 		}
 		if to.IsNew() {
 			if !cfg.AllowNewSessions {
@@ -591,7 +591,7 @@ func (d *Daemon) enqueue(ctx context.Context, from identity, p SendParams, paren
 				return nil, protocol.Errorf(protocol.CodeProviderUnavailable, "%s is not installed on this machine", rep.DisplayName)
 			}
 			if rep.Capabilities[adapter.CapCreate] == adapter.Unsupported || rep.Capabilities[adapter.CapCreate] == "" {
-				return nil, protocol.Errorf(protocol.CodeUnsupported, "%s does not support creating sessions through Crewtalk", rep.DisplayName)
+				return nil, protocol.Errorf(protocol.CodeUnsupported, "%s does not support creating sessions through PeerChirp", rep.DisplayName)
 			}
 			s := protocol.NewSessionSpec{}
 			if p.New != nil {
@@ -600,7 +600,7 @@ func (d *Daemon) enqueue(ctx context.Context, from identity, p SendParams, paren
 			made := ""
 			if s.Workspace == "" {
 				// The command line sends its own folder; the daemon's own
-				// folder is Crewtalk's home, never a place to work in.
+				// folder is PeerChirp's home, never a place to work in.
 				s.Workspace = from.Session.Cwd
 				// A sender in no real folder (none, or a desktop app's
 				// throwaway one) gets the agent's own place for chats that
@@ -623,7 +623,7 @@ func (d *Daemon) enqueue(ctx context.Context, from identity, p SendParams, paren
 				return nil, protocol.Errorf(protocol.CodeInvalidOption, "your session has no folder, so give new_session.workspace: the folder the new %s session should work in", rep.DisplayName)
 			}
 			if !cfg.InWorkspace(s.Workspace) {
-				return nil, protocol.Errorf(protocol.CodeUnauthorized, "workspace %q is outside the folders Crewtalk is limited to (workspaces in config.json)", s.Workspace)
+				return nil, protocol.Errorf(protocol.CodeUnauthorized, "workspace %q is outside the folders PeerChirp is limited to (workspaces in config.json)", s.Workspace)
 			}
 			if st, err := os.Stat(s.Workspace); err != nil || !st.IsDir() {
 				return nil, protocol.Errorf(protocol.CodeInvalidOption, "workspace %q is not a directory", s.Workspace)
@@ -632,14 +632,14 @@ func (d *Daemon) enqueue(ctx context.Context, from identity, p SendParams, paren
 				return nil, err
 			}
 			// An adapter clears the folder when its sessions start without
-			// one; such a session could not reply when Crewtalk is limited
+			// one; such a session could not reply when PeerChirp is limited
 			// to folders.
 			if s.Workspace == "" && !cfg.InWorkspace("") {
-				return nil, protocol.Errorf(protocol.CodeUnauthorized, "%s starts sessions with no folder, and Crewtalk is limited to folders (workspaces in config.json)", rep.DisplayName)
+				return nil, protocol.Errorf(protocol.CodeUnauthorized, "%s starts sessions with no folder, and PeerChirp is limited to folders (workspaces in config.json)", rep.DisplayName)
 			}
 			spec = &s
 			if !cfg.Allowed(from.UID, to.Provider+":*") {
-				return nil, protocol.Errorf(protocol.CodeUnauthorized, "no Crewtalk rule allows %s to start %s sessions", from.UID, to.Provider)
+				return nil, protocol.Errorf(protocol.CodeUnauthorized, "no PeerChirp rule allows %s to start %s sessions", from.UID, to.Provider)
 			}
 		} else {
 			if p.New != nil {
@@ -650,7 +650,7 @@ func (d *Daemon) enqueue(ctx context.Context, from identity, p SendParams, paren
 				return nil, err
 			}
 			if !cfg.Allowed(from.UID, si.UID) {
-				return nil, protocol.Errorf(protocol.CodeUnauthorized, "no Crewtalk rule allows %s to message %s", from.UID, si.UID)
+				return nil, protocol.Errorf(protocol.CodeUnauthorized, "no PeerChirp rule allows %s to message %s", from.UID, si.UID)
 			}
 		}
 	}
@@ -699,7 +699,7 @@ func (d *Daemon) enqueue(ctx context.Context, from identity, p SendParams, paren
 		return nil, protocol.Errorf(protocol.CodeLimitExceeded, "the destination already has %d undelivered messages", lim.MaxQueuedPerSession)
 	}
 	if d.store.CountQueued("") >= lim.MaxQueuedTotal {
-		return nil, protocol.Errorf(protocol.CodeLimitExceeded, "the Crewtalk queue is full (%d messages)", lim.MaxQueuedTotal)
+		return nil, protocol.Errorf(protocol.CodeLimitExceeded, "the PeerChirp queue is full (%d messages)", lim.MaxQueuedTotal)
 	}
 	expiry := time.Duration(lim.DefaultExpiryHours) * time.Hour
 	if p.ExpiresIn > 0 && time.Duration(p.ExpiresIn)*time.Second < expiry {

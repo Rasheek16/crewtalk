@@ -4,7 +4,7 @@
 // server serves a documented ConversationService (Connect HTTP+JSON on
 // loopback, authenticated with a CSRF token) and describes itself, with its
 // port, token and process id, in ~/.gemini/antigravity/daemon/hub_<port>.json.
-// Crewtalk uses that service to list, inspect and create conversations and to
+// PeerChirp uses that service to list, inspect and create conversations and to
 // read whether one is running, and the server's own `agentapi send-message`
 // to message a conversation: an idle conversation starts a turn with the
 // message, a running one takes it before its next model call. Histories come
@@ -14,7 +14,7 @@
 // only while it runs; while it is closed, messages wait for it. Conversations
 // started in the Antigravity CLI (agy) live in its own folder and are resumed
 // with agy itself (cli.go): a message reaches an agy window that has the
-// conversation open through Crewtalk's hooks, and a closed one runs the turn
+// conversation open through PeerChirp's hooks, and a closed one runs the turn
 // with `agy --print`.
 package antigravity
 
@@ -32,16 +32,16 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Rasheek16/crewtalk/internal/adapter"
-	"github.com/Rasheek16/crewtalk/internal/config"
-	"github.com/Rasheek16/crewtalk/internal/protocol"
-	"github.com/Rasheek16/crewtalk/internal/sysx"
+	"github.com/Rasheek16/peerchirp/internal/adapter"
+	"github.com/Rasheek16/peerchirp/internal/config"
+	"github.com/Rasheek16/peerchirp/internal/protocol"
+	"github.com/Rasheek16/peerchirp/internal/sysx"
 )
 
 // Adapter is the Antigravity adapter.
 type Adapter struct {
 	mu     sync.Mutex
-	active map[string]bool // conversations with a Crewtalk-driven turn
+	active map[string]bool // conversations with a PeerChirp-driven turn
 }
 
 // New returns an Antigravity adapter.
@@ -104,10 +104,10 @@ func (a *Adapter) Detect(ctx context.Context, cfg config.Config) adapter.Report 
 		},
 		Options: adapter.OptionSpec{Models: []string{"flash_lite", "flash", "pro"}, ModelsFreeForm: true},
 		Notes: []string{
-			"Crewtalk works with the Antigravity app through its local conversation service and `agentapi send-message`; conversations take messages only while the app is running, and messages wait while it is closed.",
+			"PeerChirp works with the Antigravity app through its local conversation service and `agentapi send-message`; conversations take messages only while the app is running, and messages wait while it is closed.",
 			"A message to an idle conversation starts a turn with it; a message to a running one joins it before its next model call. Antigravity shows a message from another agent as a system message.",
-			"New conversations Crewtalk starts are not in an Antigravity project, so they have no folder; Antigravity asks before they run commands or edit files, as usual.",
-			"Conversations reply with the Crewtalk plugin's tools; `crewtalk install antigravity` allows the plugin's reply and read-only tools in Antigravity's permissions, so a conversation can answer without a prompt.",
+			"New conversations PeerChirp starts are not in an Antigravity project, so they have no folder; Antigravity asks before they run commands or edit files, as usual.",
+			"Conversations reply with the PeerChirp plugin's tools; `peerchirp install antigravity` allows the plugin's reply and read-only tools in Antigravity's permissions, so a conversation can answer without a prompt.",
 			"Conversations started in the Antigravity CLI (agy) stay in it: a window that has one open takes a message when its turn starts or ends (an idle window, when its person next sends a message), and a closed one runs the turn with `agy --print`, without a window. A new conversation starts in agy when the app is not running.",
 		},
 	}
@@ -128,15 +128,15 @@ func (a *Adapter) Detect(ctx context.Context, cfg config.Config) adapter.Report 
 		r.Notes = append(r.Notes, "Antigravity is not running now: start it to deliver messages to its conversations.")
 	}
 	if r.Installed && !PluginInstalled() {
-		r.Notes = append(r.Notes, "the Crewtalk plugin is not installed in Antigravity; run `crewtalk install antigravity` so its conversations can reply and send messages")
+		r.Notes = append(r.Notes, "the PeerChirp plugin is not installed in Antigravity; run `peerchirp install antigravity` so its conversations can reply and send messages")
 	}
 	return r
 }
 
-// PluginDir is where Antigravity loads the Crewtalk plugin from.
-func PluginDir() string { return filepath.Join(ConfigDir(), "plugins", "crewtalk") }
+// PluginDir is where Antigravity loads the PeerChirp plugin from.
+func PluginDir() string { return filepath.Join(ConfigDir(), "plugins", "peerchirp") }
 
-// PluginInstalled reports whether the Crewtalk plugin is in Antigravity's
+// PluginInstalled reports whether the PeerChirp plugin is in Antigravity's
 // plugin directory.
 func PluginInstalled() bool {
 	_, err := os.Stat(filepath.Join(PluginDir(), "plugin.json"))
@@ -318,7 +318,7 @@ func (a *Adapter) LiveState(ctx context.Context, nativeID string) (protocol.Sess
 	driving := a.active[nativeID]
 	a.mu.Unlock()
 	if driving {
-		return protocol.SessionRunning, "turn driven by Crewtalk", 0, nil
+		return protocol.SessionRunning, "turn driven by PeerChirp", 0, nil
 	}
 	if IsCLI(nativeID) {
 		// An agy window that has it open may be idle or running a turn;
@@ -374,19 +374,19 @@ var modelRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$`)
 
 // ValidateNew implements adapter.Adapter. Antigravity takes a model tier
 // (flash_lite, flash, pro) or a model id; it has no modes or efforts that
-// Crewtalk can set.
+// PeerChirp can set.
 func (a *Adapter) ValidateNew(ctx context.Context, spec *protocol.NewSessionSpec, pol config.Provider) error {
 	if spec == nil {
 		return nil
 	}
 	// Antigravity's API starts a conversation outside any project, with no
-	// folder, so Crewtalk does not record the sender's folder as its own.
+	// folder, so PeerChirp does not record the sender's folder as its own.
 	spec.Workspace = ""
 	if spec.Mode != "" && spec.Mode != "default" {
-		return protocol.Errorf(protocol.CodeInvalidOption, "Antigravity has no execution modes Crewtalk can set; omit mode")
+		return protocol.Errorf(protocol.CodeInvalidOption, "Antigravity has no execution modes PeerChirp can set; omit mode")
 	}
 	if spec.Effort != "" && spec.Effort != "default" {
-		return protocol.Errorf(protocol.CodeInvalidOption, "Crewtalk cannot set reasoning effort for Antigravity; omit effort")
+		return protocol.Errorf(protocol.CodeInvalidOption, "PeerChirp cannot set reasoning effort for Antigravity; omit effort")
 	}
 	if len(spec.Options) > 0 {
 		return protocol.Errorf(protocol.CodeInvalidOption, "Antigravity takes no options")
@@ -396,13 +396,13 @@ func (a *Adapter) ValidateNew(ctx context.Context, spec *protocol.NewSessionSpec
 			return protocol.Errorf(protocol.CodeInvalidOption, "invalid Antigravity model %q", spec.Model)
 		}
 		if len(pol.AllowedModels) > 0 && !config.Contains(pol.AllowedModels, spec.Model) {
-			return protocol.Errorf(protocol.CodeInvalidOption, "model %q is not allowed by your Crewtalk configuration; allowed: %v", spec.Model, pol.AllowedModels)
+			return protocol.Errorf(protocol.CodeInvalidOption, "model %q is not allowed by your PeerChirp configuration; allowed: %v", spec.Model, pol.AllowedModels)
 		}
 	}
 	return nil
 }
 
-var markerRe = regexp.MustCompile(`<crewtalk-message id="(msg_[0-9a-f]+)"`)
+var markerRe = regexp.MustCompile(`<peerchirp-message id="(msg_[0-9a-f]+)"`)
 
 // RunTurn implements adapter.Adapter: it creates a conversation with the
 // message, or sends the message to an existing one, and waits until the
@@ -520,7 +520,7 @@ func (a *Adapter) CanWake(nativeID string) bool { return !IsCLI(nativeID) }
 func (a *Adapter) Wake(ctx context.Context, nativeID, prompt string) (string, error) {
 	if IsCLI(nativeID) {
 		// agy has no way to hand an idle window a message from outside: it
-		// takes it when its person next sends one, or Crewtalk runs the turn
+		// takes it when its person next sends one, or PeerChirp runs the turn
 		// once the window closes.
 		return "", errors.New("an Antigravity CLI window takes a message only at its next turn")
 	}

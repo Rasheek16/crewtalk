@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 82" fill="#191925">
+  <title>Two desktop terminals exchanging a message</title>
+  <style>
+    .warm {
+      --shine:#ffe7b1; --top:#ffbf73; --case:#ff914b; --edge:#f56221;
+      --side:#d34b1c; --shade:#9b3823; --lights:#ffca79;
+    }
+    .cool {
+      --shine:#e2efff; --top:#adc4ff; --case:#809dff; --edge:#5877e4;
+      --side:#4559bd; --shade:#313a83; --lights:#9ae5ff;
+    }
+    .shine { fill:var(--shine) }
+    .top { fill:var(--top) }
+    .case { fill:var(--case) }
+    .edge { fill:var(--edge) }
+    .side { fill:var(--side) }
+    .shade { fill:var(--shade) }
+    .lights { fill:var(--lights) }
+    @media (prefers-reduced-motion: no-preference) {
+      #mail { animation: deliver 1.8s steps(12,end) both }
+      #eyes { animation: blink 3.6s steps(1,end); transform-origin: 40px 27px }
+      @keyframes deliver {
+        0% { transform:translate(-2px,3px) }
+        50% { transform:translate(2px,-2px) }
+        100% { transform:translate(0) }
+      }
+      @keyframes blink { 42%, 86% { transform:scaleY(.18) } 46%, 90% { transform:none } }
+    }
+  </style>
+  <defs>
+    <path id="star" d="M3 0h1v2h1v1h2v1H5v1H4v2H3V5H2V4H0V3h2V2h1z"/>
+    <path id="plus" d="M2 0h1v2h2v1H3v2H2V3H0V2h2z"/>
+    <path id="keys" d="M0 0h4v1.6H0zm5 0h4v1.6H5zm5 0h4v1.6h-4zm5 0h4v1.6h-4zm5 0h4v1.6h-4zm5 0h4v1.6h-4zm5 0h4v1.6h-4zm5 0h5v1.6h-5z"/>
+    <g id="computer">
+      <!-- Feet and cabinet -->
+      <path d="M7 44h52v12h-3v2H17v-1h-5v-2H7z"/>
+      <path class="shade" d="M9 48h46v8H18v-1h-5v-2H9z"/>
+      <path class="edge" d="M18 53h36v3H18z"/>
+      <path d="M6 0h42v1h3v1h2v1h2v1h2v1h3v1h2v2h1v2h1v42h-1v2h-2v1H15v-1h-3v-1h-2v-1H8v-1H6v-1H4v-1H2v-2H1v-2H0V5h1V3h1V2h2V1h2z"/>
+      <path class="top" d="M6 1.5h42V3h4v1h2v1h2v1h3v2H11V7H6V6H3V3h3z"/>
+      <path class="shine" d="M6 1.5h40V3H5zM4 3h5v1H4z"/>
+      <path class="side" d="M2 4h3v1h3v1h2v1h2v1h2v45h-2v-1H9v-2H5v-2H3v-2H2z"/>
+      <path class="edge" d="M2 5h2v1h3v1h3v1h2v2h1v28h-2v-2H9v-2H7v-2H5v-2H2z"/>
+      <path class="shade" d="M2 41h2v2h3v1h2v1h2v1h3v6h-3v-1H8v-1H6v-1H4v-1H3v-2H2z"/>
+      <path d="M4 13h1.5v11H4zm3 1.5h1.5v11H7zm3 1.5h1.5v11H10z"/>
+      <path class="top" d="M4 24h1.5v1.5H4zm3 1.5h1.5V27H7zm3 1.5h1.5v1.5H10z"/>
+      <path class="shade" d="M4 31h1.5v1.5H4zm3 3h1.5v1.5H7zm3 3h1.5v1.5H10zM4 38h1.5v1.5H4zm3 2h1.5v1.5H7z"/>
+      <path d="M16 6h44v1H17v1h-2v2h-1v41h1v2h-2v-2h-1V9h1V7h3z"/>
+      <path class="case" d="M17 7h42v1h2v2h1.5v41H61v2H16v-1h-2V10h1V8h2z"/>
+      <path class="shine" d="M17 7h42v1h2v2H18v1h-1v38h-2V10h1V8h1z"/>
+      <path class="edge" d="M61 10h1.5v41H61v2H16v-1h-1v-2h43v-1h2V10z"/>
+      <path class="side" d="M60 50h2v1h-2v2H17v-1h42v-1h1z"/>
+      <!-- Bevel and CRT glass -->
+      <path class="shine" d="M21 14h38v26h-2v2H20v-2h-2V16h3z"/>
+      <path class="side" d="M21 12h35v1h2v2h1v22h-1v2h-2v1H21v-1h-2v-2h-1V15h1v-2h2z"/>
+      <path d="M22 13.5h33V15h2v2h1v19h-1v2h-2v1.5H22V38h-2v-2h-1V17h1v-2h2z"/>
+      <path fill="#292a3b" d="M23 16h31v1h2v18h-2v2H23v-1h-2V18h2z"/>
+      <path fill="#212231" d="M23 35h4v-4h4v-4h4v-4h4v-4h4v-3h10v1h3v18h-2v2H23z"/>
+      <path fill="#49495c" d="M23 18h7v1.5h-5V23h-2zm9 0h2v1.5h-2z"/>
+      <!-- Drive, switch and power light -->
+      <path class="shine" d="M20 45h7v4h-7zm17 1h20v2H37z"/>
+      <path d="M20 44h7v4h-7zm17 1h20v2H37z"/>
+      <path fill="#b4f895" d="M21 45h3v2h-3z"/>
+      <path class="side" d="M29 45h2v2h-2z"/>
+      <path class="top" d="M31 45h1v2h-1z"/>
+      <!-- Keyboard -->
+      <path d="M19 57h44v2h2v2h2v2h2v6H20v-1h-2v-1h-2v-7h1v-2h2z"/>
+      <path class="case" d="M19 58.5h43V60h2v2h2v2h1v1H18v-5h1z"/>
+      <path class="shine" d="M19 58.5h43V60h2v2h2v2H19z"/>
+      <path class="side" d="M17.5 61h1v3h2v3h-2v-1h-1z"/>
+      <path class="edge" d="M21 65h46v2H21z"/>
+      <g class="shade">
+        <use href="#keys" x="21" y="59"/>
+        <use href="#keys" x="23" y="61.5"/>
+        <path d="M22 64h4v1h-4zm5 0h4v1h-4zm5 0h20v1H32zm21 0h4v1h-4zm5 0h6v1h-6z"/>
+      </g>
+    </g>
+  </defs>
+  <!-- Stepped shadows and a loop of cable between the two cases. -->
+  <g fill="#e4dfd4">
+    <path d="M6 54h53v5h6v3h5v4h5v6h-5v2H23v-1H12v-2H6v-2H1v-9h5z"/>
+    <path d="M172 59h-53v5h-6v3h-5v4h-5v6h5v2h47v-1h10v-2h8v-2h5v-9h-6z"/>
+  </g>
+  <path d="M62 48h8v2h3v3h2v7h2v3h3v2h8v-2h3v-3h2v-7h-2v-2h-6v2h-2v6h2v4h3v3h3v2h4v2h7v-2h3v-3h2v-7h2v-3h4v-2h6" fill="none" stroke="#191925" stroke-width="2" stroke-linejoin="round"/>
+  <g class="warm" transform="translate(4 2)">
+    <use href="#computer"/>
+    <g class="lights">
+      <path id="eyes" d="M32 22h4v8h-4zm14 0h4v8h-4z"/>
+      <path d="M37 30h2v2h4v-2h2v2h-1v2h-6v-2h-1z"/>
+    </g>
+    <path class="edge" d="M27 30h4v1.5h-4zm24 0h4v1.5h-4z"/>
+  </g>
+  <g class="cool" transform="translate(176 7) scale(-1 1)">
+    <use href="#computer"/>
+    <path class="lights" d="M30 26h2v-2h4v2h2v3h-2v-2h-4v2h-2zm14 0h2v-2h4v2h2v3h-2v-2h-4v2h-2zm-7 4h8v3h-2v2h-4v-2h-2z"/>
+    <path class="case" d="M27 30h4v1.5h-4zm24 0h4v1.5h-4z"/>
+  </g>
+  <!-- A message passing between the screens -->
+  <g id="mail">
+    <path d="M81 25h18v1h1v12h-1v1H81v-1h-1V26h1z"/>
+    <path fill="#fffdf4" d="M82 26.5h16V37H82z"/>
+    <path fill="#ffb165" d="M82 34h2v-2h2v-1h8v1h2v2h2v3H82z"/>
+    <path fill="#ff8a36" d="M82 27h16v2h-2v1h-2v1h-2v2h-4v-2h-2v-1h-2v-1h-2z"/>
+    <path d="M81 27h2v1.5h2V30h2v1h2v1h2v-1h2v-1h2v-1.5h2V27h2v2h-1v1h-2v1.5h-2V33h-2v1h-4v-1h-2v-1.5h-2V30h-2v-1h-1z"/>
+  </g>
+  <path d="M72 30h5v1.5h-5zm3 4h2v1.5h-2zm28-2h5v1.5h-5zm0-4h2v1.5h-2z"/>
+  <use href="#star" x="77" y="7" fill="#fa7029"/>
+  <use href="#star" x="102" y="42" fill="#6684f4"/>
+  <use href="#plus" x="100" y="14"/>
+  <use href="#plus" x="71" y="41"/>
+  <use href="#plus" x="5" y="74" fill="#817d74"/>
+  <path d="M93 4h1.5v1.5H93zm-4 14h1.5v1.5H89zm10 38h1.5v1.5H99zM76 72h1.5v1.5H76z"/>
+</svg>

@@ -1,4 +1,4 @@
-// Package hooks implements `crewtalk hook <provider> <event>`, the command
+// Package hooks implements `peerchirp hook <provider> <event>`, the command
 // Claude Code and Codex run at lifecycle points. It reports the session's
 // state to the daemon and, when messages are waiting, injects them into the
 // running session through the hook's documented output fields. It always
@@ -14,14 +14,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Rasheek16/crewtalk/internal/adapter/antigravity"
-	"github.com/Rasheek16/crewtalk/internal/adapter/claude"
-	"github.com/Rasheek16/crewtalk/internal/client"
-	"github.com/Rasheek16/crewtalk/internal/config"
-	"github.com/Rasheek16/crewtalk/internal/daemon"
-	"github.com/Rasheek16/crewtalk/internal/guide"
-	"github.com/Rasheek16/crewtalk/internal/protocol"
-	"github.com/Rasheek16/crewtalk/internal/sysx"
+	"github.com/Rasheek16/peerchirp/internal/adapter/antigravity"
+	"github.com/Rasheek16/peerchirp/internal/adapter/claude"
+	"github.com/Rasheek16/peerchirp/internal/client"
+	"github.com/Rasheek16/peerchirp/internal/config"
+	"github.com/Rasheek16/peerchirp/internal/daemon"
+	"github.com/Rasheek16/peerchirp/internal/guide"
+	"github.com/Rasheek16/peerchirp/internal/protocol"
+	"github.com/Rasheek16/peerchirp/internal/sysx"
 )
 
 type input struct {
@@ -86,7 +86,7 @@ func Run(provider, event string, stdin io.Reader, stdout io.Writer) {
 	}
 	defer func() { _ = recover() }()
 	started := time.Now()
-	// Decode only the fields Crewtalk needs, then drain the rest: Hermes sends
+	// Decode only the fields PeerChirp needs, then drain the rest: Hermes sends
 	// the whole conversation with some events and must never block on a
 	// closed pipe.
 	var in input
@@ -126,7 +126,7 @@ func Run(provider, event string, stdin io.Reader, stdout io.Writer) {
 		ev.NoPickup = true
 	}
 	if event == "Stop" && provider == "antigravity" {
-		// In the app, Crewtalk hands a message that arrives as the turn ends
+		// In the app, PeerChirp hands a message that arrives as the turn ends
 		// to the idle conversation with agentapi send-message, as a turn of
 		// its own. Nothing reaches an idle agy window from outside, so there
 		// the end of the turn takes it.
@@ -145,9 +145,9 @@ func Run(provider, event string, stdin io.Reader, stdout io.Writer) {
 		text = reply.Inject
 	}
 	if event == "SessionStart" && provider != "hermes" && provider != "antigravity" {
-		// Tell the session when to use Crewtalk, so the user never has to.
+		// Tell the session when to use PeerChirp, so the user never has to.
 		// SessionStart also fires after a resume or a compaction, which
-		// keeps the note in context. (Hermes carries the note in Crewtalk's
+		// keeps the note in context. (Hermes carries the note in PeerChirp's
 		// tool descriptions, Antigravity in the plugin's rules.)
 		text = strings.TrimSpace(guide.SessionStart + "\n\n" + text)
 	}
@@ -177,7 +177,7 @@ const WaitEvent = "Wait"
 const WaitHours = 8
 
 // Wait runs in the background while a session a person has open is idle. It
-// waits for a Crewtalk message addressed to the session and hands it over,
+// waits for a PeerChirp message addressed to the session and hands it over,
 // which wakes the session with it:
 //
 //   - Claude Code runs it after each turn as an asyncRewake hook: the message
@@ -187,7 +187,7 @@ const WaitHours = 8
 //     exits 0; the plugin passes it to Hermes' inject_message.
 //
 // It exits 0 without output when there is nothing to do (the person started a
-// turn, the window closed, Crewtalk is driving the session), and never starts
+// turn, the window closed, PeerChirp is driving the session), and never starts
 // the daemon.
 func Wait(provider string, stdin io.Reader, stdout, stderr io.Writer) int {
 	code := 0
@@ -246,7 +246,7 @@ func Wait(provider string, stdin io.Reader, stdout, stderr io.Writer) int {
 			}
 			if !sysx.Alive(ev.AgentPID) {
 				// The window closed: leave the claim unconfirmed, so it
-				// expires and Crewtalk resumes the session instead.
+				// expires and PeerChirp resumes the session instead.
 				return
 			}
 			out, text := stderr, r.Inject
@@ -285,7 +285,7 @@ func attended() bool {
 	return ep != "" && !strings.HasPrefix(ep, "sdk")
 }
 
-// Canonical maps an agent's own hook event names onto Crewtalk's.
+// Canonical maps an agent's own hook event names onto PeerChirp's.
 func Canonical(provider, event string) string {
 	if provider == "hermes" {
 		switch event {

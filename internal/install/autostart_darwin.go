@@ -9,25 +9,25 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Rasheek16/crewtalk/internal/config"
-	"github.com/Rasheek16/crewtalk/internal/sysx"
+	"github.com/Rasheek16/peerchirp/internal/config"
+	"github.com/Rasheek16/peerchirp/internal/sysx"
 )
 
-const launchLabel = "io.github.crewtalk"
+const launchLabel = "io.github.peerchirp"
 
-// Launcher has no part on macOS: launchd starts crewtalk itself.
+// Launcher has no part on macOS: launchd starts peerchirp itself.
 func Launcher(exe string) string { return exe }
 
 func plistPath() string {
 	return sysx.HomeFile("Library", "LaunchAgents", launchLabel+".plist")
 }
 
-// EnableAutostart writes a LaunchAgent that starts the Crewtalk daemon when
+// EnableAutostart writes a LaunchAgent that starts the PeerChirp daemon when
 // the person logs in. launchd gives it a bare PATH, so the PATH of the
 // terminal that ran setup goes with it: that is where the agents are.
 func EnableAutostart(exe string) (string, error) {
 	args := []string{exe}
-	if os.Getenv("CREWTALK_HOME") != "" {
+	if os.Getenv("PEERCHIRP_HOME") != "" {
 		args = append(args, "--home", config.Home())
 	}
 	args = append(args, "daemon")

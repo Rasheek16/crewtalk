@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Rasheek16/crewtalk/internal/plugin"
+	"github.com/Rasheek16/peerchirp/internal/plugin"
 )
 
 func TestOutputShapes(t *testing.T) {
@@ -53,7 +53,7 @@ func TestWaitMatchesThePlugin(t *testing.T) {
 // anywhere else (no Hermes process above it) it must return at once, or the
 // plugin's background thread would hold a claim nobody can deliver.
 func TestHermesWaitNeedsAHermesProcess(t *testing.T) {
-	t.Setenv("CREWTALK_HOME", t.TempDir())
+	t.Setenv("PEERCHIRP_HOME", t.TempDir())
 	var out, errOut strings.Builder
 	start := time.Now()
 	code := Wait("hermes", strings.NewReader(`{"session_id":"20261210_120000_abcdef","cwd":"."}`), &out, &errOut)

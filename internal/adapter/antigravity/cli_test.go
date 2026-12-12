@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Rasheek16/crewtalk/internal/adapter"
-	"github.com/Rasheek16/crewtalk/internal/protocol"
-	"github.com/Rasheek16/crewtalk/internal/sysx"
+	"github.com/Rasheek16/peerchirp/internal/adapter"
+	"github.com/Rasheek16/peerchirp/internal/protocol"
+	"github.com/Rasheek16/peerchirp/internal/sysx"
 )
 
 const idC = "5c1e9a40-2b7d-4e8f-9a61-0d3b7c2e4f18"
@@ -21,14 +21,14 @@ const idC = "5c1e9a40-2b7d-4e8f-9a61-0d3b7c2e4f18"
 // TestMain keeps the tests away from the machine's own agy and its
 // conversations, and lets the test binary stand in for agy.
 func TestMain(m *testing.M) {
-	if os.Getenv("CREWTALK_FAKE_AGY") == "1" {
+	if os.Getenv("PEERCHIRP_FAKE_AGY") == "1" {
 		os.Exit(fakeAgy(os.Args[1:]))
 	}
 	dir, err := os.MkdirTemp("", "agy-cli-home")
 	if err != nil {
 		panic(err)
 	}
-	os.Setenv("CREWTALK_ANTIGRAVITY_CLI_HOME", dir)
+	os.Setenv("PEERCHIRP_ANTIGRAVITY_CLI_HOME", dir)
 	cliExe = func() (string, error) { return "", errors.New("agy not installed") }
 	code := m.Run()
 	os.RemoveAll(dir)
@@ -58,7 +58,7 @@ func fakeAgy(args []string) int {
 
 func useFakeAgy(t *testing.T) {
 	t.Helper()
-	t.Setenv("CREWTALK_FAKE_AGY", "1")
+	t.Setenv("PEERCHIRP_FAKE_AGY", "1")
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -84,7 +84,7 @@ func writeCLIConversation(t *testing.T, home, id string) {
 func cliHome(t *testing.T) string {
 	t.Helper()
 	h := t.TempDir()
-	t.Setenv("CREWTALK_ANTIGRAVITY_CLI_HOME", h)
+	t.Setenv("PEERCHIRP_ANTIGRAVITY_CLI_HOME", h)
 	return h
 }
 
@@ -99,7 +99,7 @@ func TestCLIConversationsStayInTheCLI(t *testing.T) {
 			if appRunning {
 				fakeServer(t, map[string]string{idA: "CONVERSATION_RUN_STATE_IDLE"})
 			} else {
-				t.Setenv("CREWTALK_ANTIGRAVITY_HOME", t.TempDir())
+				t.Setenv("PEERCHIRP_ANTIGRAVITY_HOME", t.TempDir())
 			}
 			home := cliHome(t)
 			writeCLIConversation(t, home, idC)
@@ -160,7 +160,7 @@ func TestCLIConversationsStayInTheCLI(t *testing.T) {
 // A new conversation starts in agy only while the app is closed.
 func TestNewConversationGoesToAgyWhenTheAppIsClosed(t *testing.T) {
 	ctx := context.Background()
-	t.Setenv("CREWTALK_ANTIGRAVITY_HOME", t.TempDir())
+	t.Setenv("PEERCHIRP_ANTIGRAVITY_HOME", t.TempDir())
 	cliHome(t)
 	a := New()
 	if ok, _ := a.Available(ctx, ""); ok {
@@ -188,11 +188,11 @@ func TestCLIRefusesAMessageTooLongForTheCommandLine(t *testing.T) {
 }
 
 // An agy window holds the conversation's presence lock while it has it open:
-// Crewtalk then leaves the turn to that window and never runs a second agy
+// PeerChirp then leaves the turn to that window and never runs a second agy
 // on it.
 func TestAnOpenAgyWindowKeepsItsConversation(t *testing.T) {
 	ctx := context.Background()
-	t.Setenv("CREWTALK_ANTIGRAVITY_HOME", t.TempDir())
+	t.Setenv("PEERCHIRP_ANTIGRAVITY_HOME", t.TempDir())
 	home := cliHome(t)
 	writeCLIConversation(t, home, idC)
 	useFakeAgy(t)
@@ -228,11 +228,11 @@ func TestAnOpenAgyWindowKeepsItsConversation(t *testing.T) {
 	}
 }
 
-// A conversation deleted in agy keeps its brain folder; Crewtalk treats it
+// A conversation deleted in agy keeps its brain folder; PeerChirp treats it
 // as gone.
 func TestADeletedAgyConversationIsGone(t *testing.T) {
 	ctx := context.Background()
-	t.Setenv("CREWTALK_ANTIGRAVITY_HOME", t.TempDir())
+	t.Setenv("PEERCHIRP_ANTIGRAVITY_HOME", t.TempDir())
 	home := cliHome(t)
 	writeCLIConversation(t, home, idC)
 	if err := os.Remove(filepath.Join(home, "conversations", idC+".db")); err != nil {

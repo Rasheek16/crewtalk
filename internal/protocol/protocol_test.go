@@ -30,12 +30,12 @@ func TestStates(t *testing.T) {
 }
 
 func TestCleanTitle(t *testing.T) {
-	env := "<crewtalk-message id=\"msg_1\" conversation=\"conv_1\" from=\"claude:a\">\nFrom: claude:a (\"x\")\nSuggest one name for a pet turtle.\n</crewtalk-message>\n\n[Crewtalk] ..."
-	if got := CleanTitle(env); got != "via Crewtalk: Suggest one name for a pet turtle." {
+	env := "<peerchirp-message id=\"msg_1\" conversation=\"conv_1\" from=\"claude:a\">\nFrom: claude:a (\"x\")\nSuggest one name for a pet turtle.\n</peerchirp-message>\n\n[PeerChirp] ..."
+	if got := CleanTitle(env); got != "via PeerChirp: Suggest one name for a pet turtle." {
 		t.Fatalf("CleanTitle = %q", got)
 	}
 	// A title cut short by the agent still reads well.
-	if got := CleanTitle(`<crewtalk-message id="msg_2302418e2e807d86ff32eb9e" conversation="conv_4b72e29f1e7…`); got != "via Crewtalk" {
+	if got := CleanTitle(`<peerchirp-message id="msg_2302418e2e807d86ff32eb9e" conversation="conv_4b72e29f1e7…`); got != "via PeerChirp" {
 		t.Fatalf("CleanTitle = %q", got)
 	}
 	if got := CleanTitle("Fix the login bug"); got != "Fix the login bug" {

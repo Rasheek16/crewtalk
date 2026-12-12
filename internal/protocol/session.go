@@ -3,7 +3,7 @@ package protocol
 import "time"
 
 // SessionInfo is a registry record for one native agent session. The native
-// agent remains the owner of the conversation; Crewtalk stores only metadata.
+// agent remains the owner of the conversation; PeerChirp stores only metadata.
 type SessionInfo struct {
 	UID          string         `json:"id"`
 	Provider     string         `json:"provider"`
@@ -29,7 +29,7 @@ type SessionInfo struct {
 
 // OpenHint is one way to open a session: Where names the place (a terminal,
 // an app), How is the command or where to look, and Link, if any, is the
-// app's own link that opens the session (crewtalk open uses it).
+// app's own link that opens the session (peerchirp open uses it).
 type OpenHint struct {
 	Where string `json:"where"`
 	How   string `json:"how"`
@@ -60,7 +60,7 @@ type Event struct {
 
 // Caller is the authenticated identity of a tool caller, established by the
 // runtime integration (environment set by the native agent runtime or a
-// Crewtalk launch token) and never by the model.
+// PeerChirp launch token) and never by the model.
 type Caller struct {
 	Provider    string `json:"provider,omitempty"`
 	Session     string `json:"session,omitempty"`

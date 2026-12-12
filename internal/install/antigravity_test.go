@@ -9,7 +9,7 @@ import (
 
 func TestAntigravityGrantsKeepTheAppsSettings(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("CREWTALK_HOME", t.TempDir())
+	t.Setenv("PEERCHIRP_HOME", t.TempDir())
 	path := filepath.Join(dir, "config.json")
 	orig := "{\n  \"plugins\": {\n    \"swarm\": {\n      \"enabled\": true\n    }\n  },\n  \"userSettings\": {\n    \"autoExecutionPolicy\": \"AUTO\",\n    \"globalPermissionGrants\": {\n      \"allow\": [\n        \"mcp(other_server/tool)\"\n      ]\n    }\n  }\n}"
 	if err := os.WriteFile(path, []byte(orig), 0o600); err != nil {
@@ -25,7 +25,7 @@ func TestAntigravityGrantsKeepTheAppsSettings(t *testing.T) {
 			t.Fatalf("missing %s in:\n%s", g, s)
 		}
 	}
-	if !strings.Contains(s, "mcp(crewtalk_crewtalk/reply)") || strings.Contains(s, "send_message") {
+	if !strings.Contains(s, "mcp(peerchirp_peerchirp/reply)") || strings.Contains(s, "send_message") {
 		t.Fatalf("wrong grants:\n%s", s)
 	}
 	if strings.Index(s, `"plugins"`) > strings.Index(s, `"userSettings"`) || strings.HasSuffix(s, "\n") {
@@ -47,7 +47,7 @@ func TestAntigravityGrantsKeepTheAppsSettings(t *testing.T) {
 
 func TestAntigravityGrantsOnFreshSettings(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("CREWTALK_HOME", t.TempDir())
+	t.Setenv("PEERCHIRP_HOME", t.TempDir())
 	path := filepath.Join(dir, "config.json")
 	orig := "{\n  \"plugins\": {}\n}\n"
 	if err := os.WriteFile(path, []byte(orig), 0o600); err != nil {
@@ -66,30 +66,30 @@ func TestAntigravityGrantsOnFreshSettings(t *testing.T) {
 
 func TestAntigravityPluginTurnedOffInTheApp(t *testing.T) {
 	cfg := t.TempDir()
-	t.Setenv("CREWTALK_ANTIGRAVITY_CONFIG", cfg)
-	t.Setenv("CREWTALK_HOME", t.TempDir())
+	t.Setenv("PEERCHIRP_ANTIGRAVITY_CONFIG", cfg)
+	t.Setenv("PEERCHIRP_HOME", t.TempDir())
 	if Installed("antigravity") {
 		t.Fatal("installed before install")
 	}
-	if err := copyAntigravityPlugin(options("crewtalk")); err != nil {
+	if err := copyAntigravityPlugin(options("peerchirp")); err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range []string{"plugin.json", "hooks.json", "mcp_config.json", "rules/AGENTS.md", "skills/crewtalk/SKILL.md"} {
-		if _, err := os.Stat(filepath.Join(cfg, "plugins", "crewtalk", filepath.FromSlash(f))); err != nil {
+	for _, f := range []string{"plugin.json", "hooks.json", "mcp_config.json", "rules/AGENTS.md", "skills/peerchirp/SKILL.md"} {
+		if _, err := os.Stat(filepath.Join(cfg, "plugins", "peerchirp", filepath.FromSlash(f))); err != nil {
 			t.Fatalf("missing %s", f)
 		}
 	}
 	if !Installed("antigravity") {
 		t.Fatal("not installed after install")
 	}
-	_ = os.WriteFile(filepath.Join(cfg, "config.json"), []byte(`{"plugins":{"crewtalk":{"enabled":false}}}`), 0o600)
+	_ = os.WriteFile(filepath.Join(cfg, "config.json"), []byte(`{"plugins":{"peerchirp":{"enabled":false}}}`), 0o600)
 	if Installed("antigravity") {
 		t.Fatal("a plugin the person turned off counts as installed")
 	}
 	if err := removeAntigravityPlugin(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(cfg, "plugins", "crewtalk")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(cfg, "plugins", "peerchirp")); !os.IsNotExist(err) {
 		t.Fatalf("plugin folder left behind: %v", err)
 	}
 }

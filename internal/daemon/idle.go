@@ -6,10 +6,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Rasheek16/crewtalk/internal/adapter"
-	"github.com/Rasheek16/crewtalk/internal/protocol"
-	"github.com/Rasheek16/crewtalk/internal/store"
-	"github.com/Rasheek16/crewtalk/internal/sysx"
+	"github.com/Rasheek16/peerchirp/internal/adapter"
+	"github.com/Rasheek16/peerchirp/internal/protocol"
+	"github.com/Rasheek16/peerchirp/internal/store"
+	"github.com/Rasheek16/peerchirp/internal/sysx"
 )
 
 // IdleWait is sent by an agent's background "wait" hook after a turn ends in
@@ -28,7 +28,7 @@ type IdleWait struct {
 }
 
 // IdleReply is the answer to IdleWait. Done tells the hook to stop waiting:
-// a newer wait replaced it, the session ended, or Crewtalk is driving it.
+// a newer wait replaced it, the session ended, or PeerChirp is driving it.
 type IdleReply struct {
 	HookReply
 	Done bool `json:"done,omitempty"`
@@ -97,7 +97,7 @@ func (d *Daemon) idleWait(ctx context.Context, p IdleWait) (IdleReply, error) {
 		case <-ctx.Done():
 			return IdleReply{Done: true}, nil
 		case <-d.ctx.Done():
-			// Crewtalk is stopping (an update or a restart), not the
+			// PeerChirp is stopping (an update or a restart), not the
 			// session: the hook waits again on the next daemon.
 			return IdleReply{}, nil
 		}
@@ -105,7 +105,7 @@ func (d *Daemon) idleWait(ctx context.Context, p IdleWait) (IdleReply, error) {
 }
 
 // claimForWake claims the messages that may wake an idle session: not those
-// whose sender asked Crewtalk not to wake the recipient, and not past the
+// whose sender asked PeerChirp not to wake the recipient, and not past the
 // conversation's wake-up budget.
 func (d *Daemon) claimForWake(uid, provider string) (HookReply, bool) {
 	pending, err := d.store.Pending(uid, 20)
@@ -217,11 +217,11 @@ func (d *Daemon) wakeOpen(ad adapter.Adapter, m protocol.Message, si protocol.Se
 }
 
 // doorbellWait is what a message waits for after its doorbell rang.
-const doorbellWait = "the window's next turn: Crewtalk queued a one-line notice there, and the session gets the message through its hooks or its Crewtalk inbox"
+const doorbellWait = "the window's next turn: PeerChirp queued a one-line notice there, and the session gets the message through its hooks or its PeerChirp inbox"
 
 // ignoredWait is what a message waits for once the window ran the turn its
 // notice started without taking it.
-const ignoredWait = "the window's next turn: it ran the turn Crewtalk's notice started without reading the message, so it gets it through its hooks or its Crewtalk inbox next time"
+const ignoredWait = "the window's next turn: it ran the turn PeerChirp's notice started without reading the message, so it gets it through its hooks or its PeerChirp inbox next time"
 
 // bell is the doorbell notice last rung in a window: for which message, when.
 type bell struct {
@@ -299,7 +299,7 @@ func (d *Daemon) afterBell(ad adapter.Adapter, m protocol.Message, si protocol.S
 		if why == "" {
 			why = "no reason given"
 		}
-		d.fail(m, protocol.Errorf(protocol.CodeProviderUnavailable, "%s could not run the turn Crewtalk's notice started in %s, so it never read the message: %s", agentName(m.To.Provider), si.UID, clip(why, 300)))
+		d.fail(m, protocol.Errorf(protocol.CodeProviderUnavailable, "%s could not run the turn PeerChirp's notice started in %s, so it never read the message: %s", agentName(m.To.Provider), si.UID, clip(why, 300)))
 		return true
 	case adapter.TurnCompleted, adapter.TurnInterrupted:
 		if m.WaitingFor != ignoredWait {
@@ -332,7 +332,7 @@ func (d *Daemon) turnSince(ad adapter.Adapter, si protocol.SessionInfo, t time.T
 // not what. The message itself reaches the session as context.
 func doorbellText(m protocol.Message, titles map[string]string) string {
 	if IsNotice(m) {
-		return "[Crewtalk] A notice about a message you sent arrived. If you cannot see it, read it with Crewtalk's get_inbox tool."
+		return "[PeerChirp] A notice about a message you sent arrived. If you cannot see it, read it with PeerChirp's get_inbox tool."
 	}
 	who := agentName(m.From.Provider)
 	if t := titles[m.From.UID()]; t != "" {
@@ -342,28 +342,28 @@ func doorbellText(m protocol.Message, titles map[string]string) string {
 	if m.ParentID != "" {
 		what = "reply"
 	}
-	return fmt.Sprintf("[Crewtalk] New %s from %s. If you cannot see it, read it with Crewtalk's get_inbox tool.", what, who)
+	return fmt.Sprintf("[PeerChirp] New %s from %s. If you cannot see it, read it with PeerChirp's get_inbox tool.", what, who)
 }
 
-// Session metadata keys: when Crewtalk added a session to its agent's
+// Session metadata keys: when PeerChirp added a session to its agent's
 // desktop app, and how many times it opened the app's link to do so.
 const (
 	addedToApp = "added_to_app"
 	appTries   = "app_add_tries"
 )
 
-// maxAppTries bounds how often Crewtalk brings an app's window up for one
+// maxAppTries bounds how often PeerChirp brings an app's window up for one
 // session whose import does not land (the app may be signed out, or refuse
 // a session that is open in a terminal).
 const maxAppTries = 3
 
-// appWait is how long Crewtalk looks for the app's record after opening
+// appWait is how long PeerChirp looks for the app's record after opening
 // its link, and appPoll how often.
 var appWait, appPoll = 30 * time.Second, time.Second
 
-// showInApp adds a session Crewtalk created to its agent's desktop app
+// showInApp adds a session PeerChirp created to its agent's desktop app
 // when that app leaves it out (see adapter.AppAdder). It runs after a turn
-// Crewtalk ran there, when no other message waits for the session, since
+// PeerChirp ran there, when no other message waits for the session, since
 // the app will not take one that is busy. It is done once the app has a
 // record of the session; a session the person then removes stays removed.
 func (d *Daemon) showInApp(ad adapter.Adapter, provider, uid string) {

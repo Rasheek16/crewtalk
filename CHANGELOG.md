@@ -4,6 +4,20 @@ All notable changes are listed here. Versions follow [Semantic
 Versioning](https://semver.org/). Before 1.0, minor versions may change the
 protocol or configuration.
 
+## [0.2.0] - 2026-12-12
+
+### PeerChirp
+
+- Crewtalk is now PeerChirp. Use `peerchirp` on Windows, Linux and macOS.
+  The Go module, plugin IDs, MCP server, hooks and release archives use the
+  new name.
+- Existing users should run `crewtalk uninstall` first and copy any custom
+  configuration before installing. PeerChirp uses `~/.peerchirp` and
+  `PEERCHIRP_*` environment variables. Your old history stays in its original
+  folder. See the [upgrade guide](https://github.com/Rasheek16/peerchirp/blob/main/docs/install.md#upgrading-from-crewtalk).
+- [peerchirp.hoytics.com](https://peerchirp.hoytics.com/) has the install
+  commands for all three platforms.
+
 ## [0.1.6] - 2026-12-11
 
 ### Fixed

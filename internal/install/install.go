@@ -1,8 +1,8 @@
-// Package install installs Crewtalk's plugins into agents. Every change goes
+// Package install installs PeerChirp's plugins into agents. Every change goes
 // through the agent's own plugin command where one exists (`claude plugin`,
 // `codex plugin`, `hermes plugins`); Antigravity loads plugins from its
 // plugin folder. Settings files that earlier versions
-// edited are backed up before Crewtalk removes its own entries from them.
+// edited are backed up before PeerChirp removes its own entries from them.
 package install
 
 import (
@@ -18,13 +18,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Rasheek16/crewtalk/internal/adapter/antigravity"
-	"github.com/Rasheek16/crewtalk/internal/adapter/claude"
-	"github.com/Rasheek16/crewtalk/internal/adapter/codex"
-	"github.com/Rasheek16/crewtalk/internal/adapter/hermes"
-	"github.com/Rasheek16/crewtalk/internal/config"
-	"github.com/Rasheek16/crewtalk/internal/plugin"
-	"github.com/Rasheek16/crewtalk/internal/sysx"
+	"github.com/Rasheek16/peerchirp/internal/adapter/antigravity"
+	"github.com/Rasheek16/peerchirp/internal/adapter/claude"
+	"github.com/Rasheek16/peerchirp/internal/adapter/codex"
+	"github.com/Rasheek16/peerchirp/internal/adapter/hermes"
+	"github.com/Rasheek16/peerchirp/internal/config"
+	"github.com/Rasheek16/peerchirp/internal/plugin"
+	"github.com/Rasheek16/peerchirp/internal/sysx"
 )
 
 // Step is one planned or applied change.
@@ -53,13 +53,13 @@ func ClaudeSettingsPath() string { return filepath.Join(claude.ConfigDir(), "set
 func CodexHooksPath() string { return filepath.Join(codex.Home(), "hooks.json") }
 
 // PluginRoot is where install writes the plugin tree: a Claude Code and
-// Codex marketplace holding the Crewtalk plugins, and the Hermes plugin.
+// Codex marketplace holding the PeerChirp plugins, and the Hermes plugin.
 func PluginRoot() string { return config.Path("plugin") }
 
 func options(exe string) plugin.Options {
-	// A Crewtalk home chosen with CREWTALK_HOME is pinned in the plugins, so
+	// A PeerChirp home chosen with PEERCHIRP_HOME is pinned in the plugins, so
 	// agents started without that variable still find the same daemon.
-	return plugin.Options{Exe: exe, Home: os.Getenv("CREWTALK_HOME"), Windows: runtime.GOOS == "windows"}
+	return plugin.Options{Exe: exe, Home: os.Getenv("PEERCHIRP_HOME"), Windows: runtime.GOOS == "windows"}
 }
 
 // Plan lists the changes Install would make, in order.
@@ -70,30 +70,30 @@ func Plan(agent, exe string) []Step {
 	case "claude":
 		return []Step{
 			write,
-			{Agent: agent, Action: "remove earlier setup", Detail: fmt.Sprintf("claude mcp remove crewtalk; Crewtalk hooks in %s (backup kept in %s)", ClaudeSettingsPath(), config.Path("backups"))},
+			{Agent: agent, Action: "remove earlier setup", Detail: fmt.Sprintf("claude mcp remove peerchirp; PeerChirp hooks in %s (backup kept in %s)", ClaudeSettingsPath(), config.Path("backups"))},
 			{Agent: agent, Action: "add marketplace", Detail: "claude plugin marketplace add " + root},
 			{Agent: agent, Action: "install plugin", Detail: "claude plugin install " + plugin.ID + " --scope user"},
-			{Agent: agent, Action: "allow reply", Detail: fmt.Sprintf("allow Crewtalk's reply tool (%s) in %s, so auto mode cannot stop a session answering (backup kept in %s)", ClaudeReplyRule, ClaudeSettingsPath(), config.Path("backups"))},
+			{Agent: agent, Action: "allow reply", Detail: fmt.Sprintf("allow PeerChirp's reply tool (%s) in %s, so auto mode cannot stop a session answering (backup kept in %s)", ClaudeReplyRule, ClaudeSettingsPath(), config.Path("backups"))},
 		}
 	case "codex":
 		return []Step{
 			write,
-			{Agent: agent, Action: "remove earlier setup", Detail: fmt.Sprintf("codex mcp remove crewtalk; Crewtalk hooks in %s (backup kept in %s)", CodexHooksPath(), config.Path("backups"))},
+			{Agent: agent, Action: "remove earlier setup", Detail: fmt.Sprintf("codex mcp remove peerchirp; PeerChirp hooks in %s (backup kept in %s)", CodexHooksPath(), config.Path("backups"))},
 			{Agent: agent, Action: "add marketplace", Detail: "codex plugin marketplace add " + root},
 			{Agent: agent, Action: "install plugin", Detail: "codex plugin add " + plugin.ID},
 		}
 	case "hermes":
 		return []Step{
 			write,
-			{Agent: agent, Action: "remove earlier setup", Detail: fmt.Sprintf("Crewtalk's mcp_servers entry and shell hooks in %s (backup kept in %s)", HermesConfigPath(), config.Path("backups"))},
+			{Agent: agent, Action: "remove earlier setup", Detail: fmt.Sprintf("PeerChirp's mcp_servers entry and shell hooks in %s (backup kept in %s)", HermesConfigPath(), config.Path("backups"))},
 			{Agent: agent, Action: "install plugin", Detail: "copy to " + hermes.PluginDir()},
-			{Agent: agent, Action: "enable plugin", Detail: "hermes plugins enable crewtalk"},
+			{Agent: agent, Action: "enable plugin", Detail: "hermes plugins enable peerchirp"},
 		}
 	case "antigravity":
 		return []Step{
 			write,
 			{Agent: agent, Action: "install plugin", Detail: "copy to " + antigravity.PluginDir()},
-			{Agent: agent, Action: "allow tools", Detail: fmt.Sprintf("allow Crewtalk's reply and read-only tools (%s) in %s, so a conversation can answer without a prompt (backup kept in %s)", strings.Join(AntigravityGrants(), ", "), AntigravitySettingsPath(), config.Path("backups"))},
+			{Agent: agent, Action: "allow tools", Detail: fmt.Sprintf("allow PeerChirp's reply and read-only tools (%s) in %s, so a conversation can answer without a prompt (backup kept in %s)", strings.Join(AntigravityGrants(), ", "), AntigravitySettingsPath(), config.Path("backups"))},
 		}
 	}
 	return nil
@@ -126,7 +126,7 @@ func run(ctx context.Context, agent string, args ...string) (string, error) {
 	return strings.TrimSpace(out.String()), err
 }
 
-// Install installs the Crewtalk plugin into an agent through the agent's own
+// Install installs the PeerChirp plugin into an agent through the agent's own
 // plugin command, then removes the settings-file setup earlier versions
 // wrote, if any.
 func Install(ctx context.Context, agent, exe string) []Step {
@@ -150,7 +150,7 @@ func Install(ctx context.Context, agent, exe string) []Step {
 	}
 	// The earlier setup goes first: the agents' own commands may rewrite
 	// the files it lives in (`hermes plugins enable` re-serialises
-	// config.yaml and drops the markers that delimit Crewtalk's entries).
+	// config.yaml and drops the markers that delimit PeerChirp's entries).
 	finish(&steps[1], "", removeLegacy(ctx, agent))
 	switch agent {
 	case "claude":
@@ -206,14 +206,14 @@ func copyHermesPlugin(o plugin.Options) error {
 }
 
 // removeLegacy removes the MCP server registration and settings-file hooks
-// that earlier versions of `crewtalk install` wrote.
+// that earlier versions of `peerchirp install` wrote.
 func removeLegacy(ctx context.Context, agent string) error {
 	switch agent {
 	case "claude":
-		_, _ = run(ctx, "claude", "mcp", "remove", "--scope", "user", "crewtalk")
+		_, _ = run(ctx, "claude", "mcp", "remove", "--scope", "user", "peerchirp")
 		return removeHooks(ClaudeSettingsPath(), "claude")
 	case "codex":
-		_, _ = run(ctx, "codex", "mcp", "remove", "crewtalk")
+		_, _ = run(ctx, "codex", "mcp", "remove", "peerchirp")
 		return removeHooks(CodexHooksPath(), "codex")
 	case "hermes":
 		return removeHermes(HermesConfigPath())
@@ -261,11 +261,11 @@ func Uninstall(ctx context.Context, agent string) []Step {
 		}
 		finish(&s[1], out, err)
 		// After Codex's own commands, which rewrite the file.
-		trust := Step{Agent: agent, Action: "remove hook trust", Detail: "Crewtalk's hook entries in " + CodexConfigPath()}
+		trust := Step{Agent: agent, Action: "remove hook trust", Detail: "PeerChirp's hook entries in " + CodexConfigPath()}
 		finish(&trust, "", removeCodexHookTrust(CodexConfigPath()))
 		s = append(s, trust)
 	case "hermes":
-		s[1].Detail = "hermes plugins disable crewtalk; remove " + hermes.PluginDir()
+		s[1].Detail = "hermes plugins disable peerchirp; remove " + hermes.PluginDir()
 		_, _ = run(ctx, "hermes", "plugins", "disable", plugin.Name)
 		finish(&s[1], "", removeHermesPlugin())
 	}
@@ -349,7 +349,7 @@ func removeHooks(path, provider string) error {
 	return writeJSON(path, m)
 }
 
-// stripHooks removes every hook entry whose command is a Crewtalk hook for the
+// stripHooks removes every hook entry whose command is a PeerChirp hook for the
 // provider, leaving all other entries in place.
 func stripHooks(m map[string]any, provider string) {
 	hooks, _ := m["hooks"].(map[string]any)
@@ -370,7 +370,7 @@ func stripHooks(m map[string]any, provider string) {
 			var innerKeep []any
 			for _, h := range inner {
 				hm, _ := h.(map[string]any)
-				if cmd, _ := hm["command"].(string); hm != nil && strings.Contains(cmd, marker) && strings.Contains(cmd, "crewtalk") {
+				if cmd, _ := hm["command"].(string); hm != nil && strings.Contains(cmd, marker) && strings.Contains(cmd, "peerchirp") {
 					continue
 				}
 				innerKeep = append(innerKeep, h)
@@ -392,7 +392,7 @@ func stripHooks(m map[string]any, provider string) {
 	}
 }
 
-// Installed reports whether the Crewtalk plugin is installed in an agent.
+// Installed reports whether the PeerChirp plugin is installed in an agent.
 func Installed(provider string) bool {
 	switch provider {
 	case "claude":

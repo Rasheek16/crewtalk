@@ -1,9 +1,9 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
-  "description": "Crewtalk's Claude Code plugin.",
-  "name": "crewtalk",
+  "description": "PeerChirp's Claude Code plugin.",
+  "name": "peerchirp",
   "owner": {
-    "name": "Crewtalk contributors"
+    "name": "PeerChirp contributors"
   },
   "plugins": [
     {
@@ -19,9 +19,9 @@
         "antigravity"
       ],
       "license": "Apache-2.0",
-      "name": "crewtalk",
+      "name": "peerchirp",
       "source": "./plugins/claude",
-      "version": "0.1.6"
+      "version": "0.2.0"
     }
   ]
 }

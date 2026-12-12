@@ -12,9 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Rasheek16/crewtalk/internal/adapter"
-	"github.com/Rasheek16/crewtalk/internal/config"
-	"github.com/Rasheek16/crewtalk/internal/protocol"
+	"github.com/Rasheek16/peerchirp/internal/adapter"
+	"github.com/Rasheek16/peerchirp/internal/config"
+	"github.com/Rasheek16/peerchirp/internal/protocol"
 )
 
 func configProvider() config.Provider { return config.Provider{} }
@@ -29,7 +29,7 @@ const (
 func fakeServer(t *testing.T, states map[string]string) {
 	t.Helper()
 	home := t.TempDir()
-	t.Setenv("CREWTALK_ANTIGRAVITY_HOME", home)
+	t.Setenv("PEERCHIRP_ANTIGRAVITY_HOME", home)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("x-antigravity-csrf-token") != "tok" {
 			w.WriteHeader(http.StatusUnauthorized)
@@ -114,7 +114,7 @@ func TestLiveStateFollowsTheApp(t *testing.T) {
 
 func TestClosedAppMeansDormantAndWaiting(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CREWTALK_ANTIGRAVITY_HOME", home)
+	t.Setenv("PEERCHIRP_ANTIGRAVITY_HOME", home)
 	// A hub file left behind by an app that exited.
 	writeHub(t, home, "58654", 0x7ffffff0)
 	writeTranscript(t, idA, `{"step_index":0,"type":"USER_INPUT","created_at":"2026-12-10T13:31:45Z","content":"<USER_REQUEST>\nfix the build\n</USER_REQUEST>\n<ADDITIONAL_METADATA>x</ADDITIONAL_METADATA>"}`)
@@ -139,13 +139,13 @@ func TestClosedAppMeansDormantAndWaiting(t *testing.T) {
 }
 
 func TestHistoryAndMarkers(t *testing.T) {
-	t.Setenv("CREWTALK_ANTIGRAVITY_HOME", t.TempDir())
+	t.Setenv("PEERCHIRP_ANTIGRAVITY_HOME", t.TempDir())
 	writeTranscript(t, idA,
 		`{"step_index":0,"type":"USER_INPUT","created_at":"2026-12-10T13:31:45Z","content":"<USER_REQUEST>\nhello\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\ntime\n</ADDITIONAL_METADATA>"}`,
 		`{"step_index":1,"type":"PLANNER_RESPONSE","created_at":"2026-12-10T13:31:46Z","tool_calls":[{"name":"run_command"}]}`,
 		`{"step_index":2,"type":"GENERIC","created_at":"2026-12-10T13:31:47Z","content":"Command output: ok"}`,
 		`{"step_index":3,"type":"PLANNER_RESPONSE","created_at":"2026-12-10T13:31:48Z","content":"Hi there."}`,
-		`{"step_index":4,"type":"SYSTEM_MESSAGE","created_at":"2026-12-10T13:35:12Z","content":"The following is a <SYSTEM_MESSAGE> not actually sent by the user.\n\n<SYSTEM_MESSAGE>\n[Message] timestamp=2026-12-10T13:35:12Z sender=system priority=MESSAGE_PRIORITY_HIGH content=<crewtalk-message id=\"msg_ab12\" from=\"claude:x\">what is 6x7?</crewtalk-message>\n</SYSTEM_MESSAGE>"}`,
+		`{"step_index":4,"type":"SYSTEM_MESSAGE","created_at":"2026-12-10T13:35:12Z","content":"The following is a <SYSTEM_MESSAGE> not actually sent by the user.\n\n<SYSTEM_MESSAGE>\n[Message] timestamp=2026-12-10T13:35:12Z sender=system priority=MESSAGE_PRIORITY_HIGH content=<peerchirp-message id=\"msg_ab12\" from=\"claude:x\">what is 6x7?</peerchirp-message>\n</SYSTEM_MESSAGE>"}`,
 		`{"step_index":5,"type":"PLANNER_RESPONSE","created_at":"2026-12-10T13:35:13Z","content":"42"}`,
 		`{"step_index":6,"type":"PLANNER_RESPONSE","created_at":"2026-12-10T13:35:14Z","content":"`)
 	a := New()
@@ -157,7 +157,7 @@ func TestHistoryAndMarkers(t *testing.T) {
 	for _, it := range h.Items {
 		got = append(got, it.Role+":"+it.Text)
 	}
-	want := []string{"user:hello", "assistant:Hi there.", `system:<crewtalk-message id="msg_ab12" from="claude:x">what is 6x7?</crewtalk-message>`, "assistant:42"}
+	want := []string{"user:hello", "assistant:Hi there.", `system:<peerchirp-message id="msg_ab12" from="claude:x">what is 6x7?</peerchirp-message>`, "assistant:42"}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf("history:\n got %q\nwant %q", got, want)
 	}

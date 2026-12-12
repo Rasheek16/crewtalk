@@ -6,7 +6,8 @@
 *.test
 *.out
 
-# Local Crewtalk state, if CREWTALK_HOME points inside the repo
+# Local state, including pre-rename installations
+.peerchirp/
 .crewtalk/
 
 # Editors and OS
@@ -19,3 +20,6 @@ Thumbs.db
 # Python bytecode (Hermes plugin)
 __pycache__/
 *.pyc
+
+# Website design-check screenshots
+site/.hallmark/

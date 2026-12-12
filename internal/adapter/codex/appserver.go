@@ -13,7 +13,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/Rasheek16/crewtalk/internal/sysx"
+	"github.com/Rasheek16/peerchirp/internal/sysx"
 )
 
 // rpcClient speaks the Codex app-server JSON-RPC protocol over stdio.
@@ -83,7 +83,7 @@ func startAppServer(ctx context.Context, exe, cwd string, overrides []string, en
 	c := &rpcClient{cmd: cmd, stdin: stdin, pending: map[int64]chan rpcResponse{}, notes: make(chan rpcNotification, 1024), done: make(chan struct{}), onRequest: onRequest}
 	go c.readLoop(stdout)
 	if _, err := c.call(ctx, "initialize", map[string]any{
-		"clientInfo":   map[string]any{"name": "crewtalk", "title": "Crewtalk", "version": "0.1"},
+		"clientInfo":   map[string]any{"name": "peerchirp", "title": "PeerChirp", "version": "0.1"},
 		"capabilities": map[string]any{"experimentalApi": true},
 	}); err != nil {
 		c.close()
@@ -145,7 +145,7 @@ func (c *rpcClient) answer(id json.RawMessage, method string, params json.RawMes
 	if c.onRequest != nil {
 		result, rerr = c.onRequest(method, params)
 	} else {
-		rerr = &rpcError{Code: -32601, Message: "Crewtalk does not handle " + method}
+		rerr = &rpcError{Code: -32601, Message: "PeerChirp does not handle " + method}
 	}
 	msg := map[string]any{"id": id}
 	if rerr != nil {

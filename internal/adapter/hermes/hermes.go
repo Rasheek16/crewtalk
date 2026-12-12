@@ -1,20 +1,20 @@
 // Package hermes integrates Nous Research Hermes Agent.
 //
 // Hermes keeps every session in a SQLite database ($HERMES_HOME/state.db),
-// which Crewtalk opens read-only for discovery, history and reconciliation.
-// Crewtalk drives a turn with Hermes' own non-interactive chat command:
+// which PeerChirp opens read-only for discovery, history and reconciliation.
+// PeerChirp drives a turn with Hermes' own non-interactive chat command:
 //
 //	hermes chat -Q -q <message> [--resume <session id>]
 //
-// Crewtalk never uses `hermes -z` (one-shot), which turns approvals off. Driven
+// PeerChirp never uses `hermes -z` (one-shot), which turns approvals off. Driven
 // turns run with HERMES_EXEC_ASK=1, so a command Hermes classifies as
-// dangerous is left pending for a person instead of running, and Crewtalk
+// dangerous is left pending for a person instead of running, and PeerChirp
 // refuses to drive turns when the user's Hermes configuration turns
 // approvals off.
 //
 // Hermes records no working directory for a session, so a session becomes
-// visible to Crewtalk once Crewtalk knows its directory: when Crewtalk created it,
-// or when it called Crewtalk's tools from that directory.
+// visible to PeerChirp once PeerChirp knows its directory: when PeerChirp created it,
+// or when it called PeerChirp's tools from that directory.
 package hermes
 
 import (
@@ -33,15 +33,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Rasheek16/crewtalk/internal/adapter"
-	"github.com/Rasheek16/crewtalk/internal/config"
-	"github.com/Rasheek16/crewtalk/internal/protocol"
-	"github.com/Rasheek16/crewtalk/internal/sysx"
+	"github.com/Rasheek16/peerchirp/internal/adapter"
+	"github.com/Rasheek16/peerchirp/internal/config"
+	"github.com/Rasheek16/peerchirp/internal/protocol"
+	"github.com/Rasheek16/peerchirp/internal/sysx"
 	_ "modernc.org/sqlite"
 )
 
 // quietWindow is how long a session must have been quiet, while another
-// Hermes process is running, before Crewtalk treats it as closed.
+// Hermes process is running, before PeerChirp treats it as closed.
 const quietWindow = 5 * time.Minute
 
 // maxPrompt keeps the message within the Windows command-line limit; Hermes
@@ -55,9 +55,9 @@ type Adapter struct {
 	command  string
 	exe      string
 	exeErr   error
-	active   map[string]bool      // sessions with a Crewtalk-driven turn
-	pids     map[int]bool         // Hermes processes Crewtalk started
-	driven   map[string]time.Time // end of Crewtalk's last turn per session
+	active   map[string]bool      // sessions with a PeerChirp-driven turn
+	pids     map[int]bool         // Hermes processes PeerChirp started
+	driven   map[string]time.Time // end of PeerChirp's last turn per session
 }
 
 // New returns a Hermes adapter.
@@ -221,9 +221,9 @@ func (a *Adapter) Detect(ctx context.Context, cfg config.Config) adapter.Report 
 		},
 		Notes: []string{
 			"Turns run through `hermes chat -Q -q` with HERMES_EXEC_ASK=1: commands Hermes flags as dangerous wait for a person and do not run. Hermes' own file tools do not ask for approval.",
-			"Hermes records no working directory: when Crewtalk is limited to some folders (workspaces), a Hermes session is visible once Crewtalk created it, or once it started or called Crewtalk from one of them with the Crewtalk plugin installed.",
-			"With the Crewtalk plugin, an interactive Hermes window that is idle starts a turn with a message as it arrives (Hermes' inject_message); during a turn, the message waits for the start of the next one. A turn cannot be interrupted. Sessions with no window open are resumed with `hermes chat -q`; without the plugin's reports, Crewtalk waits until no other Hermes process is running, or the session has been quiet for 5 minutes.",
-			"Hermes sessions reply through the Crewtalk plugin's native tools, so the model must make structured tool calls; a model that writes tool calls as plain text cannot reply.",
+			"Hermes records no working directory: when PeerChirp is limited to some folders (workspaces), a Hermes session is visible once PeerChirp created it, or once it started or called PeerChirp from one of them with the PeerChirp plugin installed.",
+			"With the PeerChirp plugin, an interactive Hermes window that is idle starts a turn with a message as it arrives (Hermes' inject_message); during a turn, the message waits for the start of the next one. A turn cannot be interrupted. Sessions with no window open are resumed with `hermes chat -q`; without the plugin's reports, PeerChirp waits until no other Hermes process is running, or the session has been quiet for 5 minutes.",
+			"Hermes sessions reply through the PeerChirp plugin's native tools, so the model must make structured tool calls; a model that writes tool calls as plain text cannot reply.",
 		},
 	}
 	exe, err := a.resolve(&cfg)
@@ -241,15 +241,15 @@ func (a *Adapter) Detect(ctx context.Context, cfg config.Config) adapter.Report 
 		}
 	}
 	if err := approvalsSafe(); err != nil {
-		r.Notes = append(r.Notes, "Crewtalk will not drive Hermes turns: "+err.Error())
+		r.Notes = append(r.Notes, "PeerChirp will not drive Hermes turns: "+err.Error())
 	}
 	if !PluginInstalled() && !MCPConfigured() {
-		r.Notes = append(r.Notes, "the Crewtalk plugin is not installed in Hermes; run `crewtalk install hermes` so Hermes sessions can reply and send messages")
+		r.Notes = append(r.Notes, "the PeerChirp plugin is not installed in Hermes; run `peerchirp install hermes` so Hermes sessions can reply and send messages")
 	}
 	return r
 }
 
-// MCPConfigured reports whether Hermes' config.yaml has a Crewtalk MCP entry.
+// MCPConfigured reports whether Hermes' config.yaml has a PeerChirp MCP entry.
 func MCPConfigured() bool {
 	b, err := os.ReadFile(ConfigFile())
 	if err != nil {
@@ -265,7 +265,7 @@ func MCPConfigured() bool {
 			in = strings.HasPrefix(t, "mcp_servers:")
 			continue
 		}
-		if in && strings.HasPrefix(strings.TrimSpace(t), "crewtalk:") {
+		if in && strings.HasPrefix(strings.TrimSpace(t), "peerchirp:") {
 			return true
 		}
 	}
@@ -346,7 +346,7 @@ func scanSession(rows interface{ Scan(...any) error }) (protocol.SessionInfo, er
 }
 
 // ListSessions implements adapter.Adapter. Sessions carry no working
-// directory; the core fills in the one Crewtalk observed and filters by
+// directory; the core fills in the one PeerChirp observed and filters by
 // workspace.
 func (a *Adapter) ListSessions(ctx context.Context, f adapter.ListFilter) ([]protocol.SessionInfo, error) {
 	db, err := open()
@@ -442,7 +442,7 @@ func (a *Adapter) History(ctx context.Context, nativeID, cursor string, limit in
 }
 
 // LiveState implements adapter.Adapter. Hermes exposes no live-session
-// signal, so Crewtalk combines what it knows: its own turns, whether any other
+// signal, so PeerChirp combines what it knows: its own turns, whether any other
 // Hermes process is running, and how recently the session changed.
 func (a *Adapter) LiveState(ctx context.Context, nativeID string) (protocol.SessionState, string, int, error) {
 	a.mu.Lock()
@@ -454,7 +454,7 @@ func (a *Adapter) LiveState(ctx context.Context, nativeID string) (protocol.Sess
 	}
 	a.mu.Unlock()
 	if driving {
-		return protocol.SessionRunning, "turn driven by Crewtalk", 0, nil
+		return protocol.SessionRunning, "turn driven by PeerChirp", 0, nil
 	}
 	si, err := a.GetSession(ctx, nativeID)
 	if errors.Is(err, adapter.ErrNotFound) {
@@ -485,17 +485,17 @@ func (a *Adapter) ValidateNew(ctx context.Context, spec *protocol.NewSessionSpec
 		return nil
 	}
 	if spec.Mode != "" && spec.Mode != "default" {
-		return protocol.Errorf(protocol.CodeInvalidOption, "Hermes has no execution modes Crewtalk can set; omit mode")
+		return protocol.Errorf(protocol.CodeInvalidOption, "Hermes has no execution modes PeerChirp can set; omit mode")
 	}
 	if spec.Effort != "" && spec.Effort != "default" {
-		return protocol.Errorf(protocol.CodeInvalidOption, "Crewtalk cannot set reasoning effort for Hermes; omit effort")
+		return protocol.Errorf(protocol.CodeInvalidOption, "PeerChirp cannot set reasoning effort for Hermes; omit effort")
 	}
 	if spec.Model != "" && spec.Model != "default" {
 		if !modelRe.MatchString(spec.Model) {
 			return protocol.Errorf(protocol.CodeInvalidOption, "invalid Hermes model name %q", spec.Model)
 		}
 		if len(pol.AllowedModels) > 0 && !config.Contains(pol.AllowedModels, spec.Model) {
-			return protocol.Errorf(protocol.CodeInvalidOption, "model %q is not allowed by your Crewtalk configuration; allowed: %v", spec.Model, pol.AllowedModels)
+			return protocol.Errorf(protocol.CodeInvalidOption, "model %q is not allowed by your PeerChirp configuration; allowed: %v", spec.Model, pol.AllowedModels)
 		}
 	}
 	for k, v := range spec.Options {
@@ -514,7 +514,7 @@ func (a *Adapter) ValidateNew(ctx context.Context, spec *protocol.NewSessionSpec
 
 var (
 	modelRe  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$`)
-	markerRe = regexp.MustCompile(`<crewtalk-message id="(msg_[0-9a-f]+)"`)
+	markerRe = regexp.MustCompile(`<peerchirp-message id="(msg_[0-9a-f]+)"`)
 	sidRe    = regexp.MustCompile(`(?m)^session_id:\s*(\S+)\s*$`)
 )
 
@@ -525,7 +525,7 @@ func (a *Adapter) RunTurn(ctx context.Context, req adapter.TurnRequest, obs adap
 		return adapter.TurnResult{Err: protocol.Errorf(protocol.CodeProviderUnavailable, "Hermes is not installed: %v", err)}
 	}
 	if err := approvalsSafe(); err != nil {
-		return adapter.TurnResult{Err: protocol.Errorf(protocol.CodeUnauthorized, "Crewtalk will not drive a Hermes turn: %v", err)}
+		return adapter.TurnResult{Err: protocol.Errorf(protocol.CodeUnauthorized, "PeerChirp will not drive a Hermes turn: %v", err)}
 	}
 	if len(req.Prompt) > maxPrompt {
 		return adapter.TurnResult{Err: protocol.Errorf(protocol.CodeLimitExceeded, "message too long for a Hermes turn (%d bytes; limit %d)", len(req.Prompt), maxPrompt)}
@@ -587,9 +587,9 @@ func (a *Adapter) RunTurn(ctx context.Context, req adapter.TurnRequest, obs adap
 	// Watch Hermes' store for the message: it identifies a new session and
 	// proves delivery before the turn finishes.
 	found := func() {
-		// With Crewtalk's Hermes hooks installed, on_session_start registers
-		// the new session for the Hermes process Crewtalk started; binding it
-		// now lets the recipient use Crewtalk's tools during this first turn.
+		// With PeerChirp's Hermes hooks installed, on_session_start registers
+		// the new session for the Hermes process PeerChirp started; binding it
+		// now lets the recipient use PeerChirp's tools during this first turn.
 		if nativeID == "" && obs.HookSession != nil {
 			if id, ok := obs.HookSession(pid, startedAt); ok && protocol.ValidateNativeID(id) == nil {
 				nativeID, res.NativeID = id, id
@@ -675,20 +675,20 @@ loop:
 	return res
 }
 
-// turnEnv is the environment for a Crewtalk-driven Hermes turn: approvals are
-// kept on, and the launch token reaches Crewtalk's MCP server through the
-// ${CREWTALK_LAUNCH_TOKEN} placeholder in Hermes' config.
+// turnEnv is the environment for a PeerChirp-driven Hermes turn: approvals are
+// kept on, and the launch token reaches PeerChirp's MCP server through the
+// ${PEERCHIRP_LAUNCH_TOKEN} placeholder in Hermes' config.
 func turnEnv(req adapter.TurnRequest) []string {
 	var env []string
 	for _, kv := range os.Environ() {
 		k, _, _ := strings.Cut(kv, "=")
 		switch strings.ToUpper(k) {
-		case "HERMES_YOLO_MODE", "HERMES_EXEC_ASK", "CREWTALK_LAUNCH_TOKEN", "CREWTALK_HOME":
+		case "HERMES_YOLO_MODE", "HERMES_EXEC_ASK", "PEERCHIRP_LAUNCH_TOKEN", "PEERCHIRP_HOME":
 			continue
 		}
 		env = append(env, kv)
 	}
-	return append(env, "HERMES_EXEC_ASK=1", "CREWTALK_HOME="+req.CrewtalkHome, "CREWTALK_LAUNCH_TOKEN="+req.LaunchToken)
+	return append(env, "HERMES_EXEC_ASK=1", "PEERCHIRP_HOME="+req.PeerChirpHome, "PEERCHIRP_LAUNCH_TOKEN="+req.LaunchToken)
 }
 
 // findMarker finds the session holding a user message that carries marker.
@@ -755,13 +755,13 @@ func clip(s string, n int) string {
 	return s[:n] + "…"
 }
 
-// Executable returns the Hermes CLI Crewtalk uses.
+// Executable returns the Hermes CLI PeerChirp uses.
 func Executable() (string, error) { return New().resolve(nil) }
 
-// PluginDir is where Hermes loads the Crewtalk plugin from.
-func PluginDir() string { return filepath.Join(Home(), "plugins", "crewtalk") }
+// PluginDir is where Hermes loads the PeerChirp plugin from.
+func PluginDir() string { return filepath.Join(Home(), "plugins", "peerchirp") }
 
-// PluginInstalled reports whether the Crewtalk plugin is in Hermes' plugin
+// PluginInstalled reports whether the PeerChirp plugin is in Hermes' plugin
 // directory.
 func PluginInstalled() bool {
 	_, err := os.Stat(filepath.Join(PluginDir(), "plugin.yaml"))

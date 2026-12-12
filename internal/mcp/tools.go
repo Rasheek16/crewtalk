@@ -8,19 +8,19 @@ type tool struct {
 	method      string
 }
 
-// ReadOnly lists the tools that only read Crewtalk's state. With reply, they
+// ReadOnly lists the tools that only read PeerChirp's state. With reply, they
 // are the tools agents may run without asking the person (see
 // PreApproved); sending, cancelling and reading another session's
 // conversation stay under the agent's normal approval.
 var ReadOnly = []string{"whoami", "list_agents", "get_agent_capabilities", "list_sessions", "search_sessions", "get_session", "get_inbox", "get_message_status", "get_conversation", "wait_for_messages"}
 
 // PreApproved lists the tools the Codex plugin marks as approved: answering
-// a message sent to the session, and reading Crewtalk's own state. Without
+// a message sent to the session, and reading PeerChirp's own state. Without
 // this, Codex's automatic approval review refuses replies to other agent
 // sessions as disclosures to an untrusted party.
 func PreApproved() []string { return append([]string{"reply"}, ReadOnly...) }
 
-// annotate adds the standard MCP tool hints: everything Crewtalk does stays on
+// annotate adds the standard MCP tool hints: everything PeerChirp does stays on
 // this computer (not open-world), and nothing deletes data.
 func annotate(t tool) tool {
 	a := map[string]any{"openWorldHint": false, "destructiveHint": false}
@@ -51,8 +51,8 @@ func boolean(desc string) map[string]any {
 }
 
 var tools = []tool{
-	{Name: "whoami", method: "whoami", Description: "Return your own Crewtalk session identity, as established by your runtime.", InputSchema: obj(map[string]any{})},
-	{Name: "list_agents", method: "list_agents", Description: "List AI agent installations Crewtalk can reach (Claude Code, Codex, …) and whether they are installed.", InputSchema: obj(map[string]any{})},
+	{Name: "whoami", method: "whoami", Description: "Return your own PeerChirp session identity, as established by your runtime.", InputSchema: obj(map[string]any{})},
+	{Name: "list_agents", method: "list_agents", Description: "List AI agent installations PeerChirp can reach (Claude Code, Codex, …) and whether they are installed.", InputSchema: obj(map[string]any{})},
 	{Name: "get_agent_capabilities", method: "get_agent_capabilities", Description: "Show which communication capabilities an agent supports on this machine (verified, experimental, unsupported) and the options allowed for new sessions (models, efforts, modes).",
 		InputSchema: obj(map[string]any{"agent": str("Provider name, e.g. claude or codex.")}, "agent")},
 	{Name: "list_sessions", method: "list_sessions", Description: "List running, idle and historical sessions of one or all agents on this computer, newest first.",
@@ -93,7 +93,7 @@ var tools = []tool{
 		}, "to", "message")},
 	{Name: "reply", method: "reply", Description: "Reply to a message you received; the reply goes back to the exact session that sent it (resuming it if it has closed).",
 		InputSchema: obj(map[string]any{
-			"message_id":      str("The id of the message you are answering (from the <crewtalk-message> block or your inbox)."),
+			"message_id":      str("The id of the message you are answering (from the <peerchirp-message> block or your inbox)."),
 			"message":         str("Your reply: an acknowledgement, a question, or results."),
 			"payload":         map[string]any{"type": "object", "description": "Optional structured data."},
 			"idempotency_key": str("Optional key to make retries safe."),

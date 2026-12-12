@@ -1,10 +1,10 @@
 {
   "mcpServers": {
-    "crewtalk": {
+    "peerchirp": {
       "args": [
         "mcp"
       ],
-      "command": "crewtalk"
+      "command": "peerchirp"
     }
   }
 }

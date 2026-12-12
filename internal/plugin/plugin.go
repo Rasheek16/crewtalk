@@ -1,11 +1,11 @@
-// Package plugin generates Crewtalk's native plugins: a Claude Code plugin, a
+// Package plugin generates PeerChirp's native plugins: a Claude Code plugin, a
 // Codex plugin, a Hermes Agent plugin and an Antigravity plugin, plus the
 // Claude Code and Codex marketplace files that let each agent install them
 // with its own plugin command.
 //
 // The same generator writes the copy checked into the repository (which
-// runs `crewtalk` from PATH) and the copy `crewtalk install` writes under the
-// Crewtalk home (which runs the installed binary by absolute path).
+// runs `peerchirp` from PATH) and the copy `peerchirp install` writes under the
+// PeerChirp home (which runs the installed binary by absolute path).
 package plugin
 
 import (
@@ -19,22 +19,22 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Rasheek16/crewtalk/internal/guide"
-	"github.com/Rasheek16/crewtalk/internal/mcp"
+	"github.com/Rasheek16/peerchirp/internal/guide"
+	"github.com/Rasheek16/peerchirp/internal/mcp"
 )
 
 // Name is the plugin's name and its marketplace's name in every agent.
-const Name = "crewtalk"
+const Name = "peerchirp"
 
 // ID is the plugin's id in Claude Code and Codex: plugin@marketplace.
 const ID = Name + "@" + Name
 
-// Version is the plugin version; it follows Crewtalk's.
-const Version = "0.1.6"
+// Version is the plugin version; it follows PeerChirp's.
+const Version = "0.2.0"
 
 const (
 	description = "Talk to other AI agent sessions on this computer: ask Claude Code, Codex, Hermes or Antigravity, hand work off, and get replies back in this session."
-	author      = "Crewtalk contributors"
+	author      = "PeerChirp contributors"
 	license     = "Apache-2.0"
 )
 
@@ -51,12 +51,12 @@ var HermesEvents = []string{"on_session_start", "pre_llm_call", "on_session_end"
 // between its steps.
 var AntigravityEvents = []string{"SessionStart", "PreInvocation", "Stop"}
 
-// Options say which binary the plugins run and which Crewtalk home they use.
+// Options say which binary the plugins run and which PeerChirp home they use.
 type Options struct {
-	// Exe is the crewtalk binary: "crewtalk" to use PATH, or an absolute path.
+	// Exe is the peerchirp binary: "peerchirp" to use PATH, or an absolute path.
 	Exe string
-	// Home is the Crewtalk home to pin, or "" for the default (~/.crewtalk or
-	// $CREWTALK_HOME in the agent's environment).
+	// Home is the PeerChirp home to pin, or "" for the default (~/.peerchirp or
+	// $PEERCHIRP_HOME in the agent's environment).
 	Home string
 	// Windows says the plugins run on Windows, which decides how hook
 	// commands quote paths (see command).
@@ -67,15 +67,15 @@ type Options struct {
 const (
 	ClaudeDir      = "plugins/claude"
 	CodexDir       = "plugins/codex"
-	HermesDir      = "plugins/hermes/crewtalk"
-	AntigravityDir = "plugins/antigravity/crewtalk"
+	HermesDir      = "plugins/hermes/peerchirp"
+	AntigravityDir = "plugins/antigravity/peerchirp"
 )
 
 // Files returns every generated file, keyed by slash-separated path
 // relative to the root of the tree.
 func Files(o Options) map[string][]byte {
 	if o.Exe == "" {
-		o.Exe = "crewtalk"
+		o.Exe = "peerchirp"
 	}
 	f := map[string][]byte{}
 	put := func(path string, v any) { f[path] = jsonBytes(v) }
@@ -84,7 +84,7 @@ func Files(o Options) map[string][]byte {
 	put(".claude-plugin/marketplace.json", map[string]any{
 		"$schema":     "https://json.schemastore.org/claude-code-marketplace.json",
 		"name":        Name,
-		"description": "Crewtalk's Claude Code plugin.",
+		"description": "PeerChirp's Claude Code plugin.",
 		"owner":       map[string]any{"name": author},
 		"plugins": []any{map[string]any{
 			"name": Name, "source": "./" + ClaudeDir, "description": description,
@@ -102,13 +102,13 @@ func Files(o Options) map[string][]byte {
 	})
 	put(ClaudeDir+"/.mcp.json", map[string]any{"mcpServers": map[string]any{Name: server(o, false)}})
 	put(ClaudeDir+"/hooks/hooks.json", map[string]any{"hooks": hooks(o, "claude")})
-	f[ClaudeDir+"/skills/crewtalk/SKILL.md"] = skill()
+	f[ClaudeDir+"/skills/peerchirp/SKILL.md"] = skill()
 
 	// Codex: the same shape under .codex-plugin, with the marketplace file
 	// where Codex looks for it.
 	put(".agents/plugins/marketplace.json", map[string]any{
 		"name":      Name,
-		"interface": map[string]any{"displayName": "Crewtalk"},
+		"interface": map[string]any{"displayName": "PeerChirp"},
 		"plugins": []any{map[string]any{
 			"name":     Name,
 			"source":   map[string]any{"source": "local", "path": "./" + CodexDir},
@@ -127,9 +127,9 @@ func Files(o Options) map[string][]byte {
 		"mcpServers":  "./.mcp.json",
 		"hooks":       map[string]any{"hooks": hooks(o, "codex")},
 		"interface": map[string]any{
-			"displayName":      "Crewtalk",
+			"displayName":      "PeerChirp",
 			"shortDescription": "Talk to other agent sessions",
-			"longDescription":  "Crewtalk lets Codex ask Claude Code, Hermes, Antigravity and your other Codex sessions questions, hand work off, and get the replies back here. Messages to sessions that are closed resume them; replies arrive in this conversation on their own.",
+			"longDescription":  "PeerChirp lets Codex ask Claude Code, Hermes, Antigravity and your other Codex sessions questions, hand work off, and get the replies back here. Messages to sessions that are closed resume them; replies arrive in this conversation on their own.",
 			"developerName":    author,
 			"category":         "Developer Tools",
 			"capabilities":     []string{"Interactive", "Read", "Write"},
@@ -141,7 +141,7 @@ func Files(o Options) map[string][]byte {
 		},
 	})
 	put(CodexDir+"/.mcp.json", map[string]any{"mcpServers": map[string]any{Name: server(o, true)}})
-	f[CodexDir+"/skills/crewtalk/SKILL.md"] = skill()
+	f[CodexDir+"/skills/peerchirp/SKILL.md"] = skill()
 
 	// Hermes Agent: a directory plugin with native tools and in-process
 	// hooks (no MCP server and no shell hooks).
@@ -150,17 +150,17 @@ func Files(o Options) map[string][]byte {
 	f[HermesDir+"/tools.json"] = jsonBytes(hermesTools())
 
 	// Antigravity: a plugin folder with the MCP server, shell hooks, a rule
-	// that says when to use Crewtalk, and the skill.
+	// that says when to use PeerChirp, and the skill.
 	put(AntigravityDir+"/plugin.json", map[string]any{
 		"name":        Name,
-		"displayName": "Crewtalk",
+		"displayName": "PeerChirp",
 		"description": description,
 		"author":      map[string]any{"name": author},
 	})
 	put(AntigravityDir+"/mcp_config.json", map[string]any{"mcpServers": map[string]any{Name: server(o, false)}})
 	put(AntigravityDir+"/hooks.json", map[string]any{Name: antigravityHooks(o)})
 	f[AntigravityDir+"/rules/AGENTS.md"] = antigravityRules()
-	f[AntigravityDir+"/skills/crewtalk/SKILL.md"] = skill()
+	f[AntigravityDir+"/skills/peerchirp/SKILL.md"] = skill()
 	return f
 }
 
@@ -181,7 +181,7 @@ func antigravityHooks(o Options) map[string]any {
 // antigravityRules is the rule the plugin adds to every conversation: the
 // note other agents get from their session-start hook.
 func antigravityRules() []byte {
-	return []byte("# Crewtalk\n\n" + guide.SessionStart + "\n\nCrewtalk's tools (send_message, reply, list_sessions and the others) are on the MCP server " + AntigravityServer + ", which Antigravity loads on demand: call one with call_mcp_tool, ServerName \"" + AntigravityServer + "\" and ToolName the tool's name (for example \"reply\"). Each tool's parameters are in ~/.gemini/antigravity/mcp/" + AntigravityServer + "/<tool>.json.\n")
+	return []byte("# PeerChirp\n\n" + guide.SessionStart + "\n\nPeerChirp's tools (send_message, reply, list_sessions and the others) are on the MCP server " + AntigravityServer + ", which Antigravity loads on demand: call one with call_mcp_tool, ServerName \"" + AntigravityServer + "\" and ToolName the tool's name (for example \"reply\"). Each tool's parameters are in ~/.gemini/antigravity/mcp/" + AntigravityServer + "/<tool>.json.\n")
 }
 
 // Write writes the generated tree under root, replacing generated files
@@ -259,19 +259,19 @@ func shellQuote(s string, powershell bool) string {
 }
 
 // server is the plugin's tool server entry. Codex passes MCP servers only
-// the variables it is told to, so its entry lists the ones Crewtalk reads.
+// the variables it is told to, so its entry lists the ones PeerChirp reads.
 func server(o Options, codex bool) map[string]any {
 	s := map[string]any{"command": o.path(o.Exe), "args": []string{"mcp"}}
 	if o.Home != "" {
-		s["env"] = map[string]string{"CREWTALK_HOME": o.path(o.Home)}
+		s["env"] = map[string]string{"PEERCHIRP_HOME": o.path(o.Home)}
 	}
 	if codex {
-		vars := []string{"CREWTALK_LAUNCH_TOKEN"}
+		vars := []string{"PEERCHIRP_LAUNCH_TOKEN"}
 		if o.Home == "" {
-			vars = append([]string{"CREWTALK_HOME"}, vars...)
+			vars = append([]string{"PEERCHIRP_HOME"}, vars...)
 		}
 		s["env_vars"] = vars
-		// Answering a message and reading Crewtalk's own state need no
+		// Answering a message and reading PeerChirp's own state need no
 		// approval; Codex's automatic review otherwise refuses replies to
 		// other agent sessions. Sending and cancelling keep the session's
 		// normal approval.
@@ -319,7 +319,7 @@ const (
 )
 
 func skill() []byte {
-	return []byte(fmt.Sprintf("---\nname: crewtalk\ndescription: %s\n---\n\n%s", yamlString(guide.SkillDescription), guide.Skill))
+	return []byte(fmt.Sprintf("---\nname: peerchirp\ndescription: %s\n---\n\n%s", yamlString(guide.SkillDescription), guide.Skill))
 }
 
 func yamlString(s string) string {
@@ -341,9 +341,9 @@ func hermesManifest() []byte {
 	return []byte(b.String())
 }
 
-// HermesPrefix starts every Crewtalk tool name in Hermes. Hermes has its own
+// HermesPrefix starts every PeerChirp tool name in Hermes. Hermes has its own
 // send_message tool, and plugin tools share one namespace.
-const HermesPrefix = "crewtalk_"
+const HermesPrefix = "peerchirp_"
 
 type hermesTool struct {
 	Name        string         `json:"name"`
@@ -378,12 +378,12 @@ func hermesInit(o Options) []byte {
 	return []byte(strings.NewReplacer("{{EXE}}", string(exe), "{{HOME}}", string(home)).Replace(hermesInitTemplate))
 }
 
-const hermesInitTemplate = `"""Crewtalk for Hermes Agent.
+const hermesInitTemplate = `"""PeerChirp for Hermes Agent.
 
 Gives Hermes native tools to talk to other AI agent sessions on this
 computer (Claude Code, Codex, other Hermes sessions) and the hooks that
 register this session and deliver incoming messages. Generated by
-` + "`crewtalk install hermes`" + `; edits are overwritten on the next install.
+` + "`peerchirp install hermes`" + `; edits are overwritten on the next install.
 """
 
 from __future__ import annotations
@@ -396,8 +396,8 @@ import threading
 import time
 from pathlib import Path
 
-CREWTALK = {{EXE}}
-CREWTALK_HOME = {{HOME}}
+PEERCHIRP = {{EXE}}
+PEERCHIRP_HOME = {{HOME}}
 _HERE = Path(__file__).resolve().parent
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
 _CTX = None
@@ -416,14 +416,14 @@ def _session_id() -> str:
 
 def _run(argv, payload, timeout, session_id=""):
     env = dict(os.environ)
-    if CREWTALK_HOME:
-        env["CREWTALK_HOME"] = CREWTALK_HOME
-    # Crewtalk trusts this only when the process that runs it is Hermes.
+    if PEERCHIRP_HOME:
+        env["PEERCHIRP_HOME"] = PEERCHIRP_HOME
+    # PeerChirp trusts this only when the process that runs it is Hermes.
     sid = session_id or _session_id()
     if sid:
-        env["CREWTALK_HERMES_SESSION"] = sid
+        env["PEERCHIRP_HERMES_SESSION"] = sid
     return subprocess.run(
-        [CREWTALK, *argv],
+        [PEERCHIRP, *argv],
         input=json.dumps(payload),
         capture_output=True,
         text=True,
@@ -449,13 +449,13 @@ def _tool(name, timeout):
         try:
             p = _run(["tool", name], args or {}, timeout, sid)
         except subprocess.TimeoutExpired:
-            return _error("timeout", "Crewtalk did not answer in time")
+            return _error("timeout", "PeerChirp did not answer in time")
         except OSError as exc:
-            return _error("crewtalk_unavailable", f"could not run crewtalk: {exc}")
+            return _error("peerchirp_unavailable", f"could not run peerchirp: {exc}")
         out = (p.stdout or "").strip()
         if out:
             return out
-        return _error("crewtalk_failed", (p.stderr or "").strip()[-2000:] or f"crewtalk exited with {p.returncode}")
+        return _error("peerchirp_failed", (p.stderr or "").strip()[-2000:] or f"peerchirp exited with {p.returncode}")
 
     return handler
 
@@ -463,7 +463,7 @@ def _tool(name, timeout):
 def _cli():
     # Hermes' inject_message reaches only an interactive window: it keeps a
     # reference to that window, and none in one-shot "hermes chat -q" runs
-    # (how Crewtalk resumes sessions) or in gateway mode. The same reference
+    # (how PeerChirp resumes sessions) or in gateway mode. The same reference
     # tells whether the window is idle, so a message never cuts into a turn.
     manager = getattr(_CTX, "_manager", None)
     return getattr(manager, "_cli_ref", None)
@@ -489,7 +489,7 @@ def _hand_over(cli, text):
 
 
 def _wake_loop():
-    # While the window is idle, wait for a Crewtalk message for this session
+    # While the window is idle, wait for a PeerChirp message for this session
     # and start a turn with it, so an answer shows up without the person
     # typing first. During a turn, pre_llm_call delivers instead.
     pause = 1.0
@@ -511,7 +511,7 @@ def _wake_loop():
             _hand_over(cli, text)
             pause = 1.0
             continue
-        # Nothing to hand over: a turn started, the session ended, or Crewtalk
+        # Nothing to hand over: a turn started, the session ended, or PeerChirp
         # cannot wait here. When that comes back at once, wait longer each
         # time, so a setup where waiting cannot work does not spin.
         if time.monotonic() - started < 5:
@@ -526,7 +526,7 @@ def _track(event, sid):
         with _WAKE_LOCK:
             _WAKE["sid"] = sid
             if _WAKE["thread"] is None and _cli() is not None and hasattr(_CTX, "inject_message"):
-                _WAKE["thread"] = threading.Thread(target=_wake_loop, name="crewtalk-wake", daemon=True)
+                _WAKE["thread"] = threading.Thread(target=_wake_loop, name="peerchirp-wake", daemon=True)
                 _WAKE["thread"].start()
     elif event == "on_session_finalize" and _WAKE["sid"] == sid:
         # on_session_end fires after every turn; finalize is the real end.
@@ -562,7 +562,7 @@ def register(ctx):
     for t in tools:
         ctx.register_tool(
             name=t["name"],
-            toolset="crewtalk",
+            toolset="peerchirp",
             schema={"name": t["name"], "description": t["description"], "parameters": t["parameters"]},
             handler=_tool(t["tool"], t["timeout"]),
             description=t["description"],
@@ -572,7 +572,7 @@ def register(ctx):
 `
 
 // Digest identifies the generated plugin: it changes whenever any file
-// would, such as after a Crewtalk update or when the binary moves.
+// would, such as after a PeerChirp update or when the binary moves.
 func Digest(o Options) string {
 	files := Files(o)
 	names := make([]string, 0, len(files))

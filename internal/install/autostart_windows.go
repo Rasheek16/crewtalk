@@ -15,29 +15,29 @@ import (
 // point it elsewhere.
 var (
 	runKey   = `Software\Microsoft\Windows\CurrentVersion\Run`
-	runValue = "Crewtalk"
+	runValue = "PeerChirp"
 )
 
-// Launcher is the windowless program Windows starts at sign-in: crewtalk.exe
+// Launcher is the windowless program Windows starts at sign-in: peerchirp.exe
 // is a console program, and Windows would open a console window for it.
-func Launcher(exe string) string { return filepath.Join(filepath.Dir(exe), "crewtalkw.exe") }
+func Launcher(exe string) string { return filepath.Join(filepath.Dir(exe), "peerchirpw.exe") }
 
 func autostartCommand(exe string) (string, error) {
 	l := Launcher(exe)
 	if _, err := os.Stat(l); err != nil {
-		return "", fmt.Errorf("%s is missing, so Crewtalk cannot start itself at sign-in; reinstall Crewtalk", l)
+		return "", fmt.Errorf("%s is missing, so PeerChirp cannot start itself at sign-in; reinstall PeerChirp", l)
 	}
 	cmd := `"` + l + `"`
-	if h := os.Getenv("CREWTALK_HOME"); h != "" {
+	if h := os.Getenv("PEERCHIRP_HOME"); h != "" {
 		cmd += ` --home "` + h + `"`
 	}
 	return cmd, nil
 }
 
-// EnableAutostart makes Windows start Crewtalk when the person signs in. It
-// returns where that is recorded. Turning Crewtalk off under Startup apps in
+// EnableAutostart makes Windows start PeerChirp when the person signs in. It
+// returns where that is recorded. Turning PeerChirp off under Startup apps in
 // Settings or Task Manager still wins: that switch is kept elsewhere and
-// Crewtalk never changes it.
+// PeerChirp never changes it.
 func EnableAutostart(exe string) (string, error) {
 	cmd, err := autostartCommand(exe)
 	if err != nil {

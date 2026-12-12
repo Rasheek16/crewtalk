@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Rasheek16/crewtalk/internal/protocol"
+	"github.com/Rasheek16/peerchirp/internal/protocol"
 )
 
 func TestCodexMetadataIdentity(t *testing.T) {
@@ -66,7 +66,7 @@ func TestInitializeAndToolsList(t *testing.T) {
 
 func TestAntigravityMetadataIdentity(t *testing.T) {
 	meta := json.RawMessage(`{"antigravity.google/conversation_id":"873bdb0b-747d-41bb-a40d-5677997cc3a6","antigravity.google/root_conversation_id":"873bdb0b-747d-41bb-a40d-5677997cc3a6","progressToken":"x"}`)
-	base := protocol.Caller{Provider: "antigravity", AncestorProvider: "antigravity", Cwd: "/home/a/.gemini/config/plugins/crewtalk"}
+	base := protocol.Caller{Provider: "antigravity", AncestorProvider: "antigravity", Cwd: "/home/a/.gemini/config/plugins/peerchirp"}
 	if c := callerFor(base, meta); c.Provider != "antigravity" || c.Session != "873bdb0b-747d-41bb-a40d-5677997cc3a6" || c.AgentPID != 0 || c.Cwd != "" {
 		t.Fatalf("got %+v", c)
 	}

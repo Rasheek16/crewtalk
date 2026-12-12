@@ -26,12 +26,12 @@ func TestHomeFromConfigPath(t *testing.T) {
 // Hermes to ask, it is the folder Hermes would pick from what is on disk.
 func TestHomeAsksHermes(t *testing.T) {
 	t.Setenv("HERMES_HOME", "")
-	t.Setenv("CREWTALK_HOME", t.TempDir())
+	t.Setenv("PEERCHIRP_HOME", t.TempDir())
 	asked := filepath.Join(t.TempDir(), "asked")
 	exe := filepath.Join(t.TempDir(), "hermes.exe")
 	os.WriteFile(exe, []byte("x"), 0o700)
 	cfg := `{"providers":{"hermes":{"enabled":true,"command":` + quote(exe) + `}}}`
-	os.WriteFile(filepath.Join(os.Getenv("CREWTALK_HOME"), "config.json"), []byte(cfg), 0o600)
+	os.WriteFile(filepath.Join(os.Getenv("PEERCHIRP_HOME"), "config.json"), []byte(cfg), 0o600)
 
 	oldAsk, oldHomes := askHome, homes
 	t.Cleanup(func() { askHome, homes = oldAsk, oldHomes })

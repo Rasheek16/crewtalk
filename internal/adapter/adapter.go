@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Rasheek16/crewtalk/internal/config"
-	"github.com/Rasheek16/crewtalk/internal/protocol"
+	"github.com/Rasheek16/peerchirp/internal/config"
+	"github.com/Rasheek16/peerchirp/internal/protocol"
 )
 
 // Capability names.
@@ -80,17 +80,17 @@ type TurnRequest struct {
 	New *protocol.NewSessionSpec
 	// Cwd is the directory the native agent runs in.
 	Cwd string
-	// Prompt is the rendered Crewtalk envelope.
+	// Prompt is the rendered PeerChirp envelope.
 	Prompt string
-	// LaunchToken identifies the launched process to Crewtalk's MCP server.
+	// LaunchToken identifies the launched process to PeerChirp's MCP server.
 	LaunchToken string
-	// CrewtalkExe is the absolute path of the crewtalk binary, for MCP/hook wiring.
-	CrewtalkExe string
-	// CrewtalkHome is passed through so child integrations find the daemon.
-	CrewtalkHome string
-	Timeout      time.Duration
-	// TrustCrewtalkTools pre-approves Crewtalk's own MCP tools for this turn.
-	TrustCrewtalkTools bool
+	// PeerChirpExe is the absolute path of the peerchirp binary, for MCP/hook wiring.
+	PeerChirpExe string
+	// PeerChirpHome is passed through so child integrations find the daemon.
+	PeerChirpHome string
+	Timeout       time.Duration
+	// TrustPeerChirpTools pre-approves PeerChirp's own MCP tools for this turn.
+	TrustPeerChirpTools bool
 	// ResumeMode is the execution/permission mode to apply when resuming:
 	// the mode the session was created with, or the user's turn_mode cap.
 	ResumeMode string
@@ -124,7 +124,7 @@ type TurnResult struct {
 	// ApprovalsDenied counts approval requests that no human could answer.
 	ApprovalsDenied int
 	// FinalText is the session's last message in the turn, when the
-	// adapter can see it. Crewtalk sends it back to the sender when the
+	// adapter can see it. PeerChirp sends it back to the sender when the
 	// recipient ends its turn without calling reply.
 	FinalText string
 }
@@ -206,7 +206,7 @@ type Projectless interface {
 
 // AppAdder is implemented by an agent whose desktop app leaves out some
 // sessions but can add one by id: the Claude desktop app does not list
-// sessions started with claude -p, as Crewtalk starts new ones, and its
+// sessions started with claude -p, as PeerChirp starts new ones, and its
 // claude://resume link imports one (bringing its window to the front). The
 // daemon adds a session it created, after a turn it ran there ends, until
 // InApp confirms it, unless the agent's show_in_app setting is off.
@@ -232,7 +232,7 @@ type PartialWaker interface {
 
 // Availability is implemented by adapters whose sessions take messages only
 // while the agent's app is running (Antigravity keeps the conversations it
-// started inside its app). While it is not, Crewtalk keeps the message
+// started inside its app). While it is not, PeerChirp keeps the message
 // waiting instead of starting a turn; why says what it waits for. nativeID
 // is the destination session, empty for a new one: one front end of an agent
 // can be closed while another is not.
@@ -244,9 +244,9 @@ type Availability interface {
 var ErrNotFound = errors.New("session not found")
 
 // ErrOpenElsewhere is what RunTurn returns when the agent refuses to resume
-// a session because another of its processes has it open: a window Crewtalk
+// a session because another of its processes has it open: a window PeerChirp
 // did not know was open, such as one whose hooks do not run. The message
-// then goes to that window (see Waker) instead of a turn of Crewtalk's own.
+// then goes to that window (see Waker) instead of a turn of PeerChirp's own.
 var ErrOpenElsewhere = errors.New("the session is open in another window of the agent")
 
 // Registry holds the configured adapters.

@@ -28,7 +28,7 @@ jobs:
       - name: test
         run: go test -count=1 ./...
       - name: build
-        run: go build -o crewtalk-ci ./cmd/crewtalk
+        run: go build -o peerchirp-ci ./cmd/peerchirp
 
   licenses:
     runs-on: ubuntu-latest
@@ -78,14 +78,14 @@ jobs:
           python3 -m http.server 8765 --directory dist >/dev/null 2>&1 &
           # Wait for the server: a fixed pause was not always long enough.
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
-          export HOME="$RUNNER_TEMP/home" SHELL=/bin/bash CREWTALK_DOWNLOAD_URL=http://127.0.0.1:8765 CREWTALK_NO_SETUP=1
+          export HOME="$RUNNER_TEMP/home" SHELL=/bin/bash PEERCHIRP_DOWNLOAD_URL=http://127.0.0.1:8765 PEERCHIRP_NO_SETUP=1
           mkdir -p "$HOME"
           curl -fsSL http://127.0.0.1:8765/install.sh | sh
-          "$HOME/.local/bin/crewtalk" version | grep -q "crewtalk 0.0.0-ci"
-          grep -q 'Added by the Crewtalk installer' "$HOME/.bashrc"
+          "$HOME/.local/bin/peerchirp" version | grep -q "peerchirp 0.0.0-ci"
+          grep -q 'Added by the PeerChirp installer' "$HOME/.bashrc"
           # A second run upgrades in place and does not add PATH twice.
           curl -fsSL http://127.0.0.1:8765/install.sh | sh
-          test "$(grep -c 'Added by the Crewtalk installer' "$HOME/.bashrc")" = 1
+          test "$(grep -c 'Added by the PeerChirp installer' "$HOME/.bashrc")" = 1
       - name: install.ps1 (Windows PowerShell 5.1)
         if: runner.os == 'Windows'
         shell: powershell
@@ -95,13 +95,13 @@ jobs:
           for ($i = 0; $i -lt 30; $i++) {
             try { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8765/ | Out-Null; break } catch { Start-Sleep 1 }
           }
-          $env:CREWTALK_DOWNLOAD_URL = 'http://127.0.0.1:8765'
-          $env:CREWTALK_NO_SETUP = '1'
-          $env:CREWTALK_INSTALL_DIR = "$env:RUNNER_TEMP\crewtalk-bin"
+          $env:PEERCHIRP_DOWNLOAD_URL = 'http://127.0.0.1:8765'
+          $env:PEERCHIRP_NO_SETUP = '1'
+          $env:PEERCHIRP_INSTALL_DIR = "$env:RUNNER_TEMP\peerchirp-bin"
           irm http://127.0.0.1:8765/install.ps1 | iex
           irm http://127.0.0.1:8765/install.ps1 | iex
-          $v = & "$env:RUNNER_TEMP\crewtalk-bin\crewtalk.exe" version
-          if ($v -ne 'crewtalk 0.0.0-ci') { throw "unexpected version: $v" }
+          $v = & "$env:RUNNER_TEMP\peerchirp-bin\peerchirp.exe" version
+          if ($v -ne 'peerchirp 0.0.0-ci') { throw "unexpected version: $v" }
           $p = (Get-Item HKCU:\Environment).GetValue('Path', '', 'DoNotExpandEnvironmentNames')
-          if (@($p -split ';' | Where-Object { $_ -eq "$env:RUNNER_TEMP\crewtalk-bin" }).Count -ne 1) { throw "PATH entry missing or repeated: $p" }
+          if (@($p -split ';' | Where-Object { $_ -eq "$env:RUNNER_TEMP\peerchirp-bin" }).Count -ne 1) { throw "PATH entry missing or repeated: $p" }
           Stop-Process $server

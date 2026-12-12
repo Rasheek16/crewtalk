@@ -1,4 +1,4 @@
-// Package client talks to the local Crewtalk daemon and establishes the
+// Package client talks to the local PeerChirp daemon and establishes the
 // caller's identity from runtime evidence.
 package client
 
@@ -14,11 +14,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Rasheek16/crewtalk/internal/adapter"
-	"github.com/Rasheek16/crewtalk/internal/config"
-	"github.com/Rasheek16/crewtalk/internal/daemon"
-	"github.com/Rasheek16/crewtalk/internal/protocol"
-	"github.com/Rasheek16/crewtalk/internal/sysx"
+	"github.com/Rasheek16/peerchirp/internal/adapter"
+	"github.com/Rasheek16/peerchirp/internal/config"
+	"github.com/Rasheek16/peerchirp/internal/daemon"
+	"github.com/Rasheek16/peerchirp/internal/protocol"
+	"github.com/Rasheek16/peerchirp/internal/sysx"
 )
 
 // Client is a daemon RPC client.
@@ -33,10 +33,10 @@ func Connect(ctx context.Context, autostart bool) (*Client, error) {
 		return c, nil
 	}
 	if !autostart {
-		return nil, protocol.Errorf(protocol.CodeDaemonUnavailable, "the Crewtalk daemon is not running (start it with `crewtalk start`)")
+		return nil, protocol.Errorf(protocol.CodeDaemonUnavailable, "the PeerChirp daemon is not running (start it with `peerchirp start`)")
 	}
 	if err := StartDetached(); err != nil {
-		return nil, protocol.Errorf(protocol.CodeDaemonUnavailable, "could not start the Crewtalk daemon: %v", err)
+		return nil, protocol.Errorf(protocol.CodeDaemonUnavailable, "could not start the PeerChirp daemon: %v", err)
 	}
 	deadline := time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
@@ -45,7 +45,7 @@ func Connect(ctx context.Context, autostart bool) (*Client, error) {
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
-	return nil, protocol.Errorf(protocol.CodeDaemonUnavailable, "the Crewtalk daemon did not start; see %s", config.Path("logs", "daemon.log"))
+	return nil, protocol.Errorf(protocol.CodeDaemonUnavailable, "the PeerChirp daemon did not start; see %s", config.Path("logs", "daemon.log"))
 }
 
 func tryConnect(ctx context.Context) (*Client, error) {
@@ -68,7 +68,7 @@ func tryConnect(ctx context.Context) (*Client, error) {
 	return c, nil
 }
 
-// StartDetached launches `crewtalk daemon` in the background.
+// StartDetached launches `peerchirp daemon` in the background.
 func StartDetached() error {
 	exe, err := os.Executable()
 	if err != nil {
@@ -155,19 +155,19 @@ func DetectCaller() protocol.Caller {
 		c.AncestorProvider = near.provider
 	}
 	trust := func(provider string) bool { return !haveNear || near.provider == provider }
-	if tok := envValue("CREWTALK_LAUNCH_TOKEN"); tok != "" {
+	if tok := envValue("PEERCHIRP_LAUNCH_TOKEN"); tok != "" {
 		c.LaunchToken = tok
-		c.Source = "crewtalk launch token"
+		c.Source = "peerchirp launch token"
 	}
 	// The remaining evidence is collected even with a token, so the daemon
 	// can fall back to it when the token belongs to a different agent.
 	src := ""
 	switch {
-	// Hermes passes only configured variables to MCP servers; Crewtalk's entry
+	// Hermes passes only configured variables to MCP servers; PeerChirp's entry
 	// in its config.yaml maps HERMES_SESSION_ID, which Hermes sets for the
 	// running agent, to this name.
-	case envValue("CREWTALK_HERMES_SESSION") != "" && trust("hermes"):
-		c.Provider, c.Session, src = "hermes", envValue("CREWTALK_HERMES_SESSION"), "HERMES_SESSION_ID set by Hermes Agent"
+	case envValue("PEERCHIRP_HERMES_SESSION") != "" && trust("hermes"):
+		c.Provider, c.Session, src = "hermes", envValue("PEERCHIRP_HERMES_SESSION"), "HERMES_SESSION_ID set by Hermes Agent"
 	case os.Getenv("CLAUDE_CODE_SESSION_ID") != "" && trust("claude"):
 		c.Provider, c.Session, src = "claude", os.Getenv("CLAUDE_CODE_SESSION_ID"), "CLAUDE_CODE_SESSION_ID set by Claude Code"
 	case os.Getenv("CODEX_THREAD_ID") != "" && trust("codex"):

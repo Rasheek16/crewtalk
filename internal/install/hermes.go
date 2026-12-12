@@ -7,33 +7,33 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Rasheek16/crewtalk/internal/adapter/hermes"
-	"github.com/Rasheek16/crewtalk/internal/config"
+	"github.com/Rasheek16/peerchirp/internal/adapter/hermes"
+	"github.com/Rasheek16/peerchirp/internal/config"
 )
 
-// Hermes' `hermes mcp add` is interactive, so Crewtalk edits config.yaml itself:
+// Hermes' `hermes mcp add` is interactive, so PeerChirp edits config.yaml itself:
 // it backs the file up, writes one block between marker comments, and
-// removes exactly that block on uninstall. A `crewtalk` entry the user wrote
+// removes exactly that block on uninstall. A `peerchirp` entry the user wrote
 // is never touched.
 
 const (
-	hermesBegin = "# crewtalk:begin (added by `crewtalk install hermes`; removed by `crewtalk uninstall hermes`)"
-	hermesEnd   = "# crewtalk:end"
+	hermesBegin = "# peerchirp:begin (added by `peerchirp install hermes`; removed by `peerchirp uninstall hermes`)"
+	hermesEnd   = "# peerchirp:end"
 )
 
 func hermesEntry(exe, indent string) []string {
 	q := yamlDouble
 	lines := []string{
 		indent + hermesBegin,
-		indent + "crewtalk:",
+		indent + "peerchirp:",
 		indent + "  command: " + q(exe),
 		indent + `  args: ["mcp"]`,
 		indent + "  env:",
-		indent + `    CREWTALK_LAUNCH_TOKEN: "${CREWTALK_LAUNCH_TOKEN}"`,
-		indent + `    CREWTALK_HERMES_SESSION: "${HERMES_SESSION_ID}"`,
+		indent + `    PEERCHIRP_LAUNCH_TOKEN: "${PEERCHIRP_LAUNCH_TOKEN}"`,
+		indent + `    PEERCHIRP_HERMES_SESSION: "${HERMES_SESSION_ID}"`,
 	}
-	if h := os.Getenv("CREWTALK_HOME"); h != "" {
-		lines = append(lines, indent+"    CREWTALK_HOME: "+q(h))
+	if h := os.Getenv("PEERCHIRP_HOME"); h != "" {
+		lines = append(lines, indent+"    PEERCHIRP_HOME: "+q(h))
 	}
 	return append(lines, indent+hermesEnd)
 }
@@ -57,7 +57,7 @@ func topLevel(line string) bool {
 	return line != "" && !strings.HasPrefix(line, " ") && !strings.HasPrefix(line, "\t") && !strings.HasPrefix(line, "#")
 }
 
-// HermesHookEvents are the Hermes hook events Crewtalk uses.
+// HermesHookEvents are the Hermes hook events PeerChirp uses.
 var HermesHookEvents = []string{"on_session_start", "pre_llm_call", "on_session_end"}
 
 func hermesHooks(exe string) []string {
@@ -68,7 +68,7 @@ func hermesHooks(exe string) []string {
 	return append(lines, hermesEnd)
 }
 
-// addHermesHooks adds Crewtalk's hooks when config.yaml has no hooks section
+// addHermesHooks adds PeerChirp's hooks when config.yaml has no hooks section
 // of its own; YAML would let a second `hooks:` key silently replace the
 // user's.
 func addHermesHooks(path, exe string) error {
@@ -91,10 +91,10 @@ func addHermesHooks(path, exe string) error {
 	return config.WriteFileAtomic(path, []byte(strings.Join(append(lines, hermesHooks(exe)...), "\n")+"\n"), 0o600)
 }
 
-// dropHermesHooks removes a top-level hooks block Crewtalk wrote.
+// dropHermesHooks removes a top-level hooks block PeerChirp wrote.
 func dropHermesHooks(lines []string) []string { return dropTop(lines, "hooks:") }
 
-// dropTop removes top-level blocks Crewtalk wrote for key ("" for any key).
+// dropTop removes top-level blocks PeerChirp wrote for key ("" for any key).
 func dropTop(lines []string, key string) []string {
 	var out []string
 	for i := 0; i < len(lines); i++ {
@@ -109,13 +109,13 @@ func dropTop(lines []string, key string) []string {
 	return out
 }
 
-// HermesHooksInstalled reports whether Crewtalk's Hermes hooks are configured.
+// HermesHooksInstalled reports whether PeerChirp's Hermes hooks are configured.
 func HermesHooksInstalled() bool {
 	b, err := os.ReadFile(HermesConfigPath())
 	return err == nil && strings.Contains(string(b), " hook hermes pre_llm_call")
 }
 
-// addHermes adds or refreshes Crewtalk's MCP entry in Hermes' config.yaml.
+// addHermes adds or refreshes PeerChirp's MCP entry in Hermes' config.yaml.
 func addHermes(path, exe string) error {
 	b, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -127,9 +127,9 @@ func addHermes(path, exe string) error {
 		lines = nil
 	}
 	lines = dropTop(dropHermesBlock(lines), "mcp_servers:")
-	// A crewtalk entry the user wrote themselves stays as it is.
+	// A peerchirp entry the user wrote themselves stays as it is.
 	if hasUserEntry(lines) {
-		return fmt.Errorf("%s already has a crewtalk entry under mcp_servers that Crewtalk did not add; leaving it unchanged", path)
+		return fmt.Errorf("%s already has a peerchirp entry under mcp_servers that PeerChirp did not add; leaving it unchanged", path)
 	}
 	at := -1
 	for i, l := range lines {
@@ -138,7 +138,7 @@ func addHermes(path, exe string) error {
 			rest := strings.TrimSpace(strings.TrimPrefix(l, "mcp_servers:"))
 			if rest != "" && !strings.HasPrefix(rest, "#") {
 				if rest != "{}" && rest != "null" && rest != "~" {
-					return fmt.Errorf("%s defines mcp_servers inline; add Crewtalk's entry by hand:\n%s", path, strings.Join(hermesEntry(exe, "  "), "\n"))
+					return fmt.Errorf("%s defines mcp_servers inline; add PeerChirp's entry by hand:\n%s", path, strings.Join(hermesEntry(exe, "  "), "\n"))
 				}
 				lines[i] = "mcp_servers:"
 			}
@@ -147,7 +147,7 @@ func addHermes(path, exe string) error {
 	}
 	var out []string
 	if at < 0 {
-		// Crewtalk creates the section, so the whole section is its block.
+		// PeerChirp creates the section, so the whole section is its block.
 		entry := hermesEntry(exe, "  ")
 		out = append(lines, hermesBegin, "mcp_servers:")
 		out = append(out, entry[1:len(entry)-1]...)
@@ -194,14 +194,14 @@ func removeHermes(path string) error {
 	return config.WriteFileAtomic(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600)
 }
 
-// dropHermesBlock removes the indented mcp_servers entry Crewtalk wrote.
+// dropHermesBlock removes the indented mcp_servers entry PeerChirp wrote.
 func dropHermesBlock(lines []string) []string {
 	var out []string
 	skipping := false
 	for _, l := range lines {
 		t := strings.TrimSpace(l)
 		switch {
-		case strings.HasPrefix(t, "# crewtalk:begin") && t != l:
+		case strings.HasPrefix(t, "# peerchirp:begin") && t != l:
 			skipping = true
 		case skipping && t == hermesEnd:
 			skipping = false
@@ -222,7 +222,7 @@ func hasUserEntry(lines []string) bool {
 			in = strings.HasPrefix(l, "mcp_servers:")
 			continue
 		}
-		if in && strings.HasPrefix(strings.TrimSpace(l), "crewtalk:") {
+		if in && strings.HasPrefix(strings.TrimSpace(l), "peerchirp:") {
 			return true
 		}
 	}

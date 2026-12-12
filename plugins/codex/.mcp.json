@@ -1,13 +1,13 @@
 {
   "mcpServers": {
-    "crewtalk": {
+    "peerchirp": {
       "args": [
         "mcp"
       ],
-      "command": "crewtalk",
+      "command": "peerchirp",
       "env_vars": [
-        "CREWTALK_HOME",
-        "CREWTALK_LAUNCH_TOKEN"
+        "PEERCHIRP_HOME",
+        "PEERCHIRP_LAUNCH_TOKEN"
       ],
       "tools": {
         "get_agent_capabilities": {

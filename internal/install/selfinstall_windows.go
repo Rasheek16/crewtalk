@@ -20,35 +20,35 @@ import (
 // elsewhere.
 var envKey = "Environment"
 
-// InstallDir is where a double-clicked Crewtalk installs itself, as the
-// PowerShell installer does: $CREWTALK_INSTALL_DIR, or
-// %LOCALAPPDATA%\Programs\Crewtalk.
+// InstallDir is where a double-clicked PeerChirp installs itself, as the
+// PowerShell installer does: $PEERCHIRP_INSTALL_DIR, or
+// %LOCALAPPDATA%\Programs\PeerChirp.
 func InstallDir() string {
-	if d := os.Getenv("CREWTALK_INSTALL_DIR"); d != "" {
+	if d := os.Getenv("PEERCHIRP_INSTALL_DIR"); d != "" {
 		return d
 	}
-	return filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "Crewtalk")
+	return filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "PeerChirp")
 }
 
-// InstallSelf copies this Crewtalk (crewtalk.exe, and crewtalkw.exe when it
-// sits beside it) into InstallDir and returns the installed crewtalk.exe.
+// InstallSelf copies this PeerChirp (peerchirp.exe, and peerchirpw.exe when it
+// sits beside it) into InstallDir and returns the installed peerchirp.exe.
 // When exe already runs from there, nothing is copied. The caller stops the
-// daemon first; agent sessions may still hold crewtalk.exe open, and
+// daemon first; agent sessions may still hold peerchirp.exe open, and
 // Windows lets a file in use be renamed but not replaced, so an existing
 // copy is moved aside.
 func InstallSelf(exe string) (string, error) {
 	dir := InstallDir()
-	target := filepath.Join(dir, "crewtalk.exe")
+	target := filepath.Join(dir, "peerchirp.exe")
 	if strings.EqualFold(filepath.Clean(exe), filepath.Clean(target)) {
 		return target, nil
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
-	for _, name := range []string{"crewtalk.exe", "crewtalkw.exe"} {
+	for _, name := range []string{"peerchirp.exe", "peerchirpw.exe"} {
 		src := filepath.Join(filepath.Dir(exe), name)
 		if _, err := os.Stat(src); err != nil {
-			if name == "crewtalk.exe" {
+			if name == "peerchirp.exe" {
 				return "", err
 			}
 			continue

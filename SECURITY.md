@@ -1,6 +1,6 @@
 # Security policy
 
-Crewtalk carries messages between programs that can run commands on your
+PeerChirp carries messages between programs that can run commands on your
 computer, so security reports are very welcome.
 
 ## Reporting a vulnerability
@@ -15,7 +15,7 @@ reproduce it. You should get a first answer within a week.
 
 ## In scope
 
-- A message, or content an agent reads, that leads Crewtalk to approve,
+- A message, or content an agent reads, that leads PeerChirp to approve,
   bypass or widen an agent's permissions or sandbox.
 - Spoofing the `from` identity of a message, reaching another user's
   sessions, or reaching sessions outside the `workspaces` limit when one is
@@ -23,12 +23,12 @@ reproduce it. You should get a first answer within a week.
 - Access to the daemon without its token, or from another machine.
 - Command or argument injection through session ids, options or messages.
 - Bypassing the loop and rate limits.
-- Crewtalk writing secrets or message content where the docs say it does not.
+- PeerChirp writing secrets or message content where the docs say it does not.
 
 ## Out of scope
 
 - An agent deciding, within the permissions you gave it, to act on a peer's
-  request. Crewtalk frames peer messages as untrusted, but each agent's own
+  request. PeerChirp frames peer messages as untrusted, but each agent's own
   judgment and approval settings decide what it does.
 - Attacks that require control of your operating-system account.
 

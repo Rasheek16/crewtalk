@@ -1,4 +1,4 @@
-// Package daemon is Crewtalk's local communication daemon: an authenticated
+// Package daemon is PeerChirp's local communication daemon: an authenticated
 // localhost RPC server, the provider-independent message router, the durable
 // delivery engine and the hook pickup endpoint.
 package daemon
@@ -21,11 +21,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Rasheek16/crewtalk/internal/adapter"
-	"github.com/Rasheek16/crewtalk/internal/config"
-	"github.com/Rasheek16/crewtalk/internal/protocol"
-	"github.com/Rasheek16/crewtalk/internal/store"
-	"github.com/Rasheek16/crewtalk/internal/sysx"
+	"github.com/Rasheek16/peerchirp/internal/adapter"
+	"github.com/Rasheek16/peerchirp/internal/config"
+	"github.com/Rasheek16/peerchirp/internal/protocol"
+	"github.com/Rasheek16/peerchirp/internal/store"
+	"github.com/Rasheek16/peerchirp/internal/sysx"
 )
 
 // Version is set at build time.
@@ -78,7 +78,7 @@ type Daemon struct {
 // Options configures a daemon.
 type Options struct {
 	Registry *adapter.Registry
-	// KeepSetUp, when set, brings the agents' Crewtalk setup up to date
+	// KeepSetUp, when set, brings the agents' PeerChirp setup up to date
 	// (see install.Ensure). The daemon runs it soon after it starts and then
 	// every SetupEvery, unless the configuration turns it off.
 	KeepSetUp func(ctx context.Context, logf func(format string, args ...any))
@@ -94,15 +94,15 @@ func Run(opts Options) error {
 	adapter.ForgetLauncher()
 	home := config.Home()
 	if abs, err := filepath.Abs(home); err == nil && abs != home {
-		// A relative CREWTALK_HOME would point elsewhere after the change of
+		// A relative PEERCHIRP_HOME would point elsewhere after the change of
 		// folder below, for the daemon and for the turns it starts.
 		home = abs
-		_ = os.Setenv("CREWTALK_HOME", abs)
+		_ = os.Setenv("PEERCHIRP_HOME", abs)
 	}
 	if err := os.MkdirAll(filepath.Join(home, "logs"), 0o700); err != nil {
 		return err
 	}
-	// Work from Crewtalk's own folder rather than the one the daemon was
+	// Work from PeerChirp's own folder rather than the one the daemon was
 	// started from, often a project: on Windows a folder cannot be renamed
 	// or deleted while a running process has it as its working folder.
 	// Turns and tools always get their folder explicitly.
@@ -117,7 +117,7 @@ func Run(opts Options) error {
 	if err != nil {
 		return err
 	}
-	st, err := store.Open(config.Path("crewtalk.db"))
+	st, err := store.Open(config.Path("peerchirp.db"))
 	if err != nil {
 		return err
 	}
@@ -167,7 +167,7 @@ func Run(opts Options) error {
 		}
 	}()
 
-	d.log.Printf("crewtalk daemon %s starting (instance %s, schema v%d, %d workspace(s))", Version, d.instance, st.SchemaVersion(), len(cfg.Workspaces))
+	d.log.Printf("peerchirp daemon %s starting (instance %s, schema v%d, %d workspace(s))", Version, d.instance, st.SchemaVersion(), len(cfg.Workspaces))
 	d.recover()
 
 	mux := http.NewServeMux()
@@ -274,7 +274,7 @@ func acquireLock() (*os.File, error) {
 		if rerr == nil {
 			pid, _ := strconv.Atoi(string(b))
 			if pid > 0 && sysx.Alive(pid) && pid != os.Getpid() {
-				return nil, fmt.Errorf("another crewtalk daemon is running (pid %d)", pid)
+				return nil, fmt.Errorf("another peerchirp daemon is running (pid %d)", pid)
 			}
 		}
 		os.Remove(path)

@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Rasheek16/crewtalk/internal/adapter"
-	"github.com/Rasheek16/crewtalk/internal/protocol"
-	"github.com/Rasheek16/crewtalk/internal/sysx"
+	"github.com/Rasheek16/peerchirp/internal/adapter"
+	"github.com/Rasheek16/peerchirp/internal/protocol"
+	"github.com/Rasheek16/peerchirp/internal/sysx"
 )
 
 // documentsDir is the person's Documents folder; tests point it elsewhere.
@@ -71,7 +71,7 @@ func folderName(title string) string {
 		gap = true
 	}
 	if b.Len() == 0 {
-		return "crewtalk"
+		return "peerchirp"
 	}
 	return b.String()
 }

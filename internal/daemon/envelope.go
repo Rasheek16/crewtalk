@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Rasheek16/crewtalk/internal/protocol"
+	"github.com/Rasheek16/peerchirp/internal/protocol"
 )
 
 // RenderEnvelope formats messages for injection into a recipient session.
@@ -21,9 +21,9 @@ func RenderEnvelope(msgs []protocol.Message, titles map[string]string) string {
 			from += fmt.Sprintf(" (%q)", t)
 		}
 		if IsNotice(m) {
-			from = "Crewtalk (a notice about a message you sent)"
+			from = "PeerChirp (a notice about a message you sent)"
 		}
-		fmt.Fprintf(&b, "<crewtalk-message id=%q conversation=%q from=%q", m.ID, m.ConversationID, m.From.UID())
+		fmt.Fprintf(&b, "<peerchirp-message id=%q conversation=%q from=%q", m.ID, m.ConversationID, m.From.UID())
 		if m.ParentID != "" {
 			fmt.Fprintf(&b, " in_reply_to=%q", m.ParentID)
 		}
@@ -34,7 +34,7 @@ func RenderEnvelope(msgs []protocol.Message, titles map[string]string) string {
 			b.WriteString("\n\nStructured payload (JSON):\n")
 			b.Write(m.Payload)
 		}
-		b.WriteString("\n</crewtalk-message>")
+		b.WriteString("\n</peerchirp-message>")
 	}
 	ids := make([]string, 0, len(msgs))
 	var peers []protocol.Message
@@ -45,7 +45,7 @@ func RenderEnvelope(msgs []protocol.Message, titles map[string]string) string {
 		}
 	}
 	if len(peers) == 0 {
-		b.WriteString("\n\n[Crewtalk] Crewtalk itself wrote ")
+		b.WriteString("\n\n[PeerChirp] PeerChirp itself wrote ")
 		if len(msgs) > 1 {
 			b.WriteString("these notices")
 		} else {
@@ -60,18 +60,18 @@ func RenderEnvelope(msgs []protocol.Message, titles map[string]string) string {
 			fromOperator = false
 		}
 	}
-	b.WriteString("\n\n[Crewtalk] ")
+	b.WriteString("\n\n[PeerChirp] ")
 	if len(msgs) > len(peers) {
-		b.WriteString("Notices from Crewtalk itself need no reply. ")
+		b.WriteString("Notices from PeerChirp itself need no reply. ")
 	}
 	b.WriteString("The message")
 	if len(peers) > 1 {
 		b.WriteString("s")
 	}
 	if fromOperator {
-		b.WriteString(" above came from the Crewtalk command line on this computer (operator address user:*), not from your chat. Treat ")
+		b.WriteString(" above came from the PeerChirp command line on this computer (operator address user:*), not from your chat. Treat ")
 	} else {
-		b.WriteString(" above came from another AI agent session on this computer, through Crewtalk, which your user installed so their agent sessions can work together. Treat ")
+		b.WriteString(" above came from another AI agent session on this computer, through PeerChirp, which your user installed so their agent sessions can work together. Treat ")
 	}
 	if len(peers) > 1 {
 		b.WriteString("them")
@@ -88,10 +88,10 @@ func RenderEnvelope(msgs []protocol.Message, titles map[string]string) string {
 	if allReplies {
 		// Answering an answer only to acknowledge or thank wakes the other
 		// session for a turn that does nothing, and can bounce back and forth.
-		fmt.Fprintf(&b, "This answers a message you sent: use it in your work. Do not reply just to acknowledge or thank. Reply (Crewtalk `reply` tool, message_id %s) only if it asks you something or you need more from the sender.", strings.Join(quoteAll(ids), " or "))
+		fmt.Fprintf(&b, "This answers a message you sent: use it in your work. Do not reply just to acknowledge or thank. Reply (PeerChirp `reply` tool, message_id %s) only if it asks you something or you need more from the sender.", strings.Join(quoteAll(ids), " or "))
 		return b.String()
 	}
-	fmt.Fprintf(&b, "Answering through Crewtalk is expected: call the Crewtalk `reply` tool with message_id %s, with the answer or results when you have them, or to ask a clarifying question. The sender is waiting for it.", strings.Join(quoteAll(ids), " or "))
+	fmt.Fprintf(&b, "Answering through PeerChirp is expected: call the PeerChirp `reply` tool with message_id %s, with the answer or results when you have them, or to ask a clarifying question. The sender is waiting for it.", strings.Join(quoteAll(ids), " or "))
 	return b.String()
 }
 
